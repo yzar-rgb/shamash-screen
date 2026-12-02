@@ -128,6 +128,10 @@
     render();
     syncOn();
     new MutationObserver(syncOn).observe(es, { attributes: true, attributeFilter: ['style', 'class'] });
+    // the greeting follows the clock: on Home taps, on coming back to the page, and once a minute
+    document.addEventListener('shamash:home', render);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden && homeOn()) render(); });
+    setInterval(function () { if (homeOn()) render(); }, 60000);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();

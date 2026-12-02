@@ -145,8 +145,18 @@
     closeMore();
     chatsMode = false;
     setIntent('home');
-    if (curPanel() !== 'chat') go('chat');
+    // phone: the drawer goes at once (no slide), so it never shows the chat list on its way out
+    if (!isDesktop() && drawerOpen()) {
+      var side = sidebarEl();
+      if (side) {
+        // (the drawer animates its visibility, and an animation beats any rule: switch it off for this moment)
+        side.style.setProperty('transition', 'none', 'important');
+        side.style.setProperty('visibility', 'hidden', 'important');
+        setTimeout(function () { side.style.removeProperty('visibility'); side.style.removeProperty('transition'); }, 400);
+      }
+    }
     if (!isDesktop() && typeof closeMobileSidebar === 'function') { try { closeMobileSidebar(); } catch (_) {} }
+    if (curPanel() !== 'chat') go('chat');
     var nb = byId('btnNewChat');
     if (nb) { try { nb.click(); } catch (_) {} }
     try { D.dispatchEvent(new CustomEvent('shamash:home')); } catch (_) {}
@@ -171,10 +181,16 @@
     chatsMode = true;
     var s = byId('sessionSearch');
     if (s && isDesktop()) { try { s.focus({ preventScroll: true }); } catch (_) {} }
+    sync();
     later(sync);
+  }
+  function showDrawerAgain() {
+    var sd = sidebarEl();
+    if (sd) { sd.style.removeProperty('visibility'); sd.style.removeProperty('transition'); }
   }
   function openSection(sec) {
     if (sec.id === 'home') return goHome();
+    showDrawerAgain();   // a quick tap right after Home: the drawer shows normally
     if (sec.id === 'chats') return goChats();
     if (sec.menu) return toggleMore();
     closeMore();
@@ -272,6 +288,18 @@
       b.classList.toggle('active', on);
       b.setAttribute('aria-selected', on ? 'true' : 'false');
     });
+  }
+
+  var wasCollapsed = null, unfreezeTimer = 0;
+  function freezeSubnav() {
+    if (!subnav) return;
+    var c = collapsed();
+    if (c === wasCollapsed) return;
+    wasCollapsed = c;
+    if (!isDesktop()) return;
+    clearTimeout(unfreezeTimer);
+    if (c) { if (!subnav.style.width && subnav.offsetWidth > 120) subnav.style.width = subnav.offsetWidth + 'px'; return; }
+    unfreezeTimer = setTimeout(guard(function () { if (!collapsed()) subnav.style.width = ''; }), 450);
   }
 
   // ---------------------------------------------------------------- More tools menu
@@ -458,6 +486,7 @@
       var r = orig.apply(this, arguments);
       try {
         if (curPanel() !== 'settings') return r; // only remembered for later: nothing on screen changed
+        if (opts && opts.fromSidebarItem && !signinMode) { var ms = byId('mainSettings'); if (ms) ms.scrollTop = 0; }
         if (shActive && reentry) {
           markMenu(shActive.id);
           return r; // our entry sits outside Advanced: leave the fold as it is
@@ -624,7 +653,11 @@
     if (rail) new MutationObserver(function () { syncSoon(); }).observe(rail, { attributes: true, subtree: true, attributeFilter: ['class', 'style', 'hidden'] });
     // The Home (empty chat) appearing or going away changes which section is lit (Home vs Chats).
     var es = byId('emptyState');
-    if (es) new MutationObserver(syncSoon).observe(es, { attributes: true, attributeFilter: ['style', 'class'] });
+    if (es) new MutationObserver(function () { guard(sync)(); syncSoon(); }).observe(es, { attributes: true, attributeFilter: ['style', 'class'] });
+    // 6: folding / unfolding the side list: keep the pill row at its open width while the list
+    // slides, so the pills don't re-wrap and push the page down for a moment
+    wasCollapsed = collapsed();
+    if (lay) new MutationObserver(guard(freezeSubnav)).observe(lay, { attributes: true, attributeFilter: ['class'] });
   }
   function onGlobalClick(e) {
     if (moreMenu && !moreMenu.hidden && !moreMenu.contains(e.target) && !(e.target.closest && e.target.closest('[data-sh-section="more"]'))) closeMore();

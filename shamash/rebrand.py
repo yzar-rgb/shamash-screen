@@ -509,6 +509,24 @@ def patch_en_phrases():
     t = t.replace("Extensions run in the WebUI browser origin", "Extensions run inside the screen\u2019s page")
     p.write_text(t, encoding="utf-8")
 
+def patch_updates_off():
+    """Updates off means off (Joseph, Dec 2): no manual "Check now" and no update apply while the banner
+    setting is off, because our forks still carry the original project's release tags."""
+    p = ROOT / "api" / "routes.py"
+    t = p.read_text(encoding="utf-8")
+    t = t.replace("""            if force:
+                # Manual force-check bypasses auto-check toggle (#6082)
+                pass
+            else:
+                return j(handler, {"disabled": True})""", """            return j(handler, {"disabled": True})  # Shamash: off means off, even for Check now""", 1)
+    guard = 'if parsed.path in ("/api/updates/apply", "/api/updates/force", "/api/updates/clear_lock"):\n'
+    add = ('        if parsed.path != "/api/updates/clear_lock" and not load_settings().get("check_for_updates", True):\n'
+           '            return bad(handler, "Updates are switched off: Shamash is updated for you after a check.", 403)  # Shamash\n')
+    if add not in t:
+        t = t.replace("    # ── Self-update (POST) ──\n    " + guard, "    # ── Self-update (POST) ──\n    " + guard + add, 1)
+    p.write_text(t, encoding="utf-8")
+
+
 def main():
     if "--check" in sys.argv:
         left = leftovers()
@@ -525,6 +543,7 @@ def main():
     patch_i18n()
     patch_version_chips()
     patch_update_labels()
+    patch_updates_off()
     patch_gateway_words()
     patch_en_words()
     patch_en_phrases()

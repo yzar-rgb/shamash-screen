@@ -20227,11 +20227,7 @@ def handle_post(handler, parsed) -> bool:
         settings = load_settings()
         if not settings.get("check_for_updates", True):
             force = bool(body.get("force", False)) if isinstance(body, dict) else False
-            if force:
-                # Manual force-check bypasses auto-check toggle (#6082)
-                pass
-            else:
-                return j(handler, {"disabled": True})
+            return j(handler, {"disabled": True})  # Shamash: off means off, even for Check now
         include_agent_updates = not bool(settings.get("ignore_agent_updates"))
         force = bool(body.get("force", False))
         # Allow the client to pass the channel explicitly in the POST body. This
@@ -24008,6 +24004,8 @@ def handle_post(handler, parsed) -> bool:
 
     # ── Self-update (POST) ──
     if parsed.path in ("/api/updates/apply", "/api/updates/force", "/api/updates/clear_lock"):
+        if parsed.path != "/api/updates/clear_lock" and not load_settings().get("check_for_updates", True):
+            return bad(handler, "Updates are switched off: Shamash is updated for you after a check.", 403)  # Shamash
         from api.updates import confirmed_gateway_impact
 
         try:  # #8746: a confirmation field of the wrong type is a bad request
