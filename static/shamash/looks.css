@@ -1,1 +1,49 @@
-/* Shamash looks: see shamash/README.md */
+/* Shamash looks: fonts and flame colour for the 4 looks (Glow, Quiet Flame, Candlelight, Desk).
+   Colours are skin tokens registered in looks.js. Fonts are self-hosted (OFL, see licenses.html). */
+@font-face { font-family: "Geist Mono"; src: url(GeistMono-Variable.woff2) format("woff2"); font-weight: 100 900; font-style: normal; font-display: swap; }
+@font-face { font-family: "Instrument Serif"; src: url(InstrumentSerif-Regular.woff2) format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "Instrument Serif"; src: url(InstrumentSerif-Italic.woff2) format("woff2"); font-weight: 400; font-style: italic; font-display: swap; }
+
+:root[data-skin="shamash"], :root[data-skin="quietflame"], :root[data-skin="candlelight"], :root[data-skin="desk"] {
+  --font-ui: Geist, -apple-system, "Segoe UI", system-ui, sans-serif;
+  --font-conversation: var(--font-ui);
+  --sh-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --sh-serif: "Instrument Serif", Georgia, "Times New Roman", serif;
+  --sh-flame: #3FB48C;
+}
+:root.sh-look body { letter-spacing: -.005em; -webkit-font-smoothing: antialiased; }
+:root.sh-look code, :root.sh-look pre, :root.sh-look kbd { font-family: var(--sh-mono); }
+:root[data-skin="candlelight"] { --sh-flame: #E8B45A; }
+:root[data-skin="desk"] { --sh-flame: #1E7A5F; }
+
+/* Flame colour: the logo <img> (static/shamash/flame.svg is green) is swapped for a recoloured copy. */
+:root[data-skin="candlelight"] img.shamash-mark {
+  content: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2.5c2.6 3.1 5.4 5.9 5.4 10a5.4 5.4 0 0 1-10.8 0c0-2.6 1.5-4.3 2.6-5.8.3 1.7 1.3 2.8 2.5 3.2C11.3 7.2 11.4 4.7 12 2.5z' fill='%23E8B45A'/%3E%3C/svg%3E");
+}
+:root[data-skin="desk"] img.shamash-mark {
+  content: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2.5c2.6 3.1 5.4 5.9 5.4 10a5.4 5.4 0 0 1-10.8 0c0-2.6 1.5-4.3 2.6-5.8.3 1.7 1.3 2.8 2.5 3.2C11.3 7.2 11.4 4.7 12 2.5z' fill='%231E7A5F'/%3E%3C/svg%3E");
+}
+:root[data-skin="candlelight"] .empty-logo .shamash-mark { filter: drop-shadow(0 0 22px rgba(232, 180, 90, 0.45)); }
+:root[data-skin="desk"] .empty-logo .shamash-mark,
+:root[data-skin="quietflame"] .empty-logo .shamash-mark { filter: none; }
+
+/* Candlelight: book-style serif for the name in the sidebar */
+:root[data-skin="candlelight"] .sidebar-header h1 { font-family: var(--sh-serif) !important; font-weight: 400 !important; letter-spacing: 0 !important; font-size: 1.25em; }
+
+/* Quiet Flame / Candlelight: no tinted glow behind the empty chat (Home draws its own) */
+:root[data-skin="quietflame"] .empty-state,
+:root[data-skin="candlelight"] .empty-state,
+:root[data-skin="desk"] .empty-state { background: none; }
+
+/* ---- Desk (light): keep text readable everywhere ---- */
+:root[data-skin="desk"] { color-scheme: light; }
+:root[data-skin="desk"] ::selection { background: rgba(30, 122, 95, .22); color: #161816; }
+:root[data-skin="desk"] .send-btn:not(:disabled) { background: #16241D; color: #fff; }
+:root[data-skin="desk"] .send-btn:disabled { background: #E4E2DA; color: #8A8F8B; opacity: 1; }
+:root[data-skin="desk"] a { color: var(--link); }
+:root[data-skin="desk"] .msg-body pre, :root[data-skin="desk"] pre { background: #F1F0EB; color: #161816; border-color: #E3E1D9; }
+:root[data-skin="desk"] :not(pre) > code { background: #ECEAE3; color: #24372D; }
+:root[data-skin="desk"] .composer-box { background: #FFFFFF; border-color: #D6D3C9; box-shadow: 0 1px 2px rgba(22, 24, 22, .04); }
+:root[data-skin="desk"] #msg { color: #161816; }
+:root[data-skin="desk"] #msg::placeholder { color: #6E736F; }
+:root[data-skin="desk"] .skin-pick-btn.active, :root[data-skin="desk"] .theme-pick-btn.active { border-color: #1E7A5F !important; box-shadow: 0 0 0 1px #1E7A5F !important; }
