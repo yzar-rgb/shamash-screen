@@ -157,7 +157,8 @@ def patch_i18n():
     p = ROOT / "static" / "i18n.js"
     t = p.read_text(encoding="utf-8")
     # English: Settings > About (the other languages keep their own word for Help)
-    t = t.replace("settings_tab_help: 'Help',", "settings_tab_help: 'About',", 1)
+    if "settings_tab_help: 'About'," not in t:  # only once, only English (the first block)
+        t = t.replace("settings_tab_help: 'Help',", "settings_tab_help: 'About',", 1)
     p.write_text(t, encoding="utf-8")
 
 
