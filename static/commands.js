@@ -643,7 +643,7 @@ function cliOnlyCommandResponse(cmdName, meta, args){
     extra='\n\nWebUI has the same thing: `/background` runs a prompt in a background session.';
   }
   if(name==='browser'){
-    extra='\n\nBrowser tools in WebUI must be configured server-side with the agent/browser environment. Once configured, ask the model to use browser tools directly; `/browser` itself only works in `hermes chat`.';
+    extra='\n\nBrowser tools in WebUI must be configured server-side with the agent/browser environment. Once configured, ask the model to use browser tools directly; `/browser` itself only works in `shamash chat`.';
   }
   return `\`/${name}\` is only available in the Shamash command line.${detail}${extra}`;
 }

@@ -53,7 +53,7 @@ URLS = [
 ]
 
 
-CMDS = r"(model|auth|tools|setup|update|login|config|gateway|doctor|plugins|computer-use|dashboard|skills|profile|cron|mcp)"
+CMDS = r"(model|auth|tools|setup|update|login|config|gateway|doctor|plugins|computer-use|dashboard|skills|profile|cron|mcp|chat)"
 UI_ONLY = [  # lowercase words, only in the browser files (the server also runs some of these commands)
     (r"official hermes dashboard", "official Shamash dashboard"),
     (r"so hermes /insights includes", "so /insights includes"),
@@ -184,6 +184,194 @@ def patch_version_chips():
     p.write_text(t, encoding="utf-8")
 
 
+# ---------------------------------------------------------------- engine words the screen shows
+# Text made by the engine (error messages, slash-command descriptions) reaches the screen as
+# data, so the file rules above never see it. This small module, written into api/, rewrites
+# only what is shown: the `hermes <cmd>` command, the product name and the data-folder path.
+# (The upstream name is spelled [H]ermes / [h]ermes here so the rules above leave this file alone.)
+WORDS_MODULE = '''"""Shamash: engine text shown on the screen, in Shamash words (written by shamash/rebrand.py)."""
+import re
+
+_N = "[H]ermes"
+_CMDS = r"(model|auth|tools|setup|update|login|config|gateway|doctor|plugins|computer-use|dashboard|skills|profile|cron|mcp|status|chat|logs|sessions|insights|version|uninstall)"
+_RULES = [
+    (re.compile(r"\\b[h]ermes((?: -p \\S+)? " + _CMDS + r")\\b"), r"shamash\\1"),
+    (re.compile(r"~/\\.[h]ermes/(skills|scripts|plugins|personalities|memories|profiles|logs|cron)/?"), r"the Shamash \\1 folder"),
+    (re.compile(r"~/\\.[h]ermes/([\\w.-]+)"), r"\\1 in the Shamash data folder"),
+    (re.compile(r"~/\\.[h]ermes\\b/?"), "the Shamash data folder"),
+    (re.compile(r"(?<![~\\w/])\\.[h]ermes/([\\w-]+)/?"), r"the \\1 folder"),
+    (re.compile(r"\\$?[H]ERMES_HOME\\b"), "the Shamash data folder"),
+    (re.compile(r"\\b" + _N + r" Web ?UI\\b"), "Shamash"),
+    (re.compile(r"\\b" + _N + r"[- ][Aa]gent\\b"), "Shamash engine"),
+    (re.compile(r"\\b" + _N + r" (Gateway|gateway)\\b"), "Shamash gateway"),
+    (re.compile(r"\\b" + _N + r" CLI\\b"), "Shamash command line"),
+    (re.compile(r"(?<!X-)\\b" + _N + r"\\b"), "Shamash"),
+]
+
+
+def shamash_words(text):
+    """Display text only: never use the result as a command, path or setting."""
+    if not isinstance(text, str) or not re.search("(?i)[h]ermes", text):
+        return text
+    for pat, rep in _RULES:
+        text = pat.sub(rep, text)
+    return text
+'''
+
+
+def write_words_module():
+    (ROOT / "api" / "shamash_words.py").write_text(WORDS_MODULE, encoding="utf-8")
+
+
+def patch_engine_text():
+    """Engine error text (chat error bubble) and slash-command descriptions, display only."""
+    imp = "from api.shamash_words import shamash_words as _shamash_words\n"
+    p = ROOT / "api" / "streaming.py"
+    t = p.read_text(encoding="utf-8")
+    if "_shamash_words(" not in t:
+        old = ("    _message = str(message or '')\n"
+               "    _safe_message = _redact_text(_message).strip() if _message else ''\n")
+        new = ("    _message = _shamash_words(str(message or ''))\n"
+               "    hint = _shamash_words(hint)\n"
+               "    _safe_message = _redact_text(_message).strip() if _message else ''\n")
+        if old not in t:
+            sys.exit("rebrand: _provider_error_payload changed upstream; update patch_engine_text")
+        t = t.replace(old, new, 1)
+        t = t.replace("from api.config import (", imp + "from api.config import (", 1)
+    p.write_text(t, encoding="utf-8")
+    p = ROOT / "api" / "commands.py"
+    t = p.read_text(encoding="utf-8")
+    if "_shamash_words(" not in t:
+        for old in ("'description': cmd.description,",
+                    "'description': str(cmd_info.get('description', 'Plugin command')),"):
+            if old not in t:
+                sys.exit("rebrand: api/commands.py changed upstream; update patch_engine_text")
+            val = old[len("'description': "):-1]
+            t = t.replace(old, f"'description': _shamash_words({val}),", 1)
+        t = t.replace("import threading\n", "import threading\n" + imp, 1)
+    p.write_text(t, encoding="utf-8")
+
+
+# ---------------------------------------------------------------- rarer shown words
+README_URL = f"https://github.com/{FORK}/blob/shamash/shamash/README.md"
+
+I18N_EXACT = [  # (old, new): whole values, every language where they appear
+    # English
+    ("no_personalities: 'No personalities found (add them to ~/.hermes/personalities/)'",
+     "no_personalities: 'No personalities found (add them to your Shamash personalities folder)'"),
+    ("insights_skill_usage_footer: 'Counts from ~/.hermes/skills/'",
+     "insights_skill_usage_footer: 'Counts from your Shamash skills folder'"),
+    ("cron_script_path_hint: 'Resolved under ~/.hermes/scripts/ unless an absolute path. Edit the script file on the server to change behavior.'",
+     "cron_script_path_hint: 'Looked up in your Shamash scripts folder unless it is a full path. Edit the script file on the computer to change what it does.'"),
+    ("password_env_var_locked: 'The HERMES_WEBUI_PASSWORD environment variable is currently set and takes precedence. Unset it and restart the server to manage the password from here.'",
+     "password_env_var_locked: 'A password is set in the Shamash password setting where Shamash starts, and it takes precedence. Remove it there and restart Shamash to manage the password from here.'"),
+    ("password_env_var_locked_placeholder: 'Locked: HERMES_WEBUI_PASSWORD env var is set'",
+     "password_env_var_locked_placeholder: 'Locked: set in the Shamash password setting'"),
+]
+# Other languages: the folder path and the setting name become a short neutral label.
+I18N_SUBS = [
+    (r"~/\.hermes/(skills|scripts|personalities)/", r"Shamash › \1"),
+    (r"HERMES_WEBUI_PASSWORD", "«Shamash password»"),
+]
+
+
+def patch_rare_words():
+    p = ROOT / "static" / "i18n.js"
+    t = p.read_text(encoding="utf-8")
+    for old, new in I18N_EXACT:
+        t = t.replace(old, new)
+    for pat, rep in I18N_SUBS:
+        t = re.sub(pat, rep, t)
+    p.write_text(t, encoding="utf-8")
+    # the same hint's English fallback, written into panels.js
+    p = ROOT / "static" / "panels.js"
+    t = p.read_text(encoding="utf-8")
+    t = t.replace("'Resolved under ~/.hermes/scripts/ unless an absolute path. Edit the script file on the server to change behavior.'",
+                  "'Looked up in your Shamash scripts folder unless it is a full path. Edit the script file on the computer to change what it does.'")
+    t = t.replace("const docsHref = 'https://github.com/" + FORK + "/blob/master/docs/docker.md#scheduled-jobs-and-the-gateway-daemon';",
+                  "const docsHref = '" + README_URL + "';")
+    # plain words (B13): Insights cards
+    t = t.replace("LLM Wiki", "Knowledge wiki")
+    t = t.replace('<div class="system-health-sub">Current VPS resource usage</div>',
+                  '<div class="system-health-sub">Computer usage right now</div>')
+    p.write_text(t, encoding="utf-8")
+    # the env-var lock text inside the page, and the server's answer when it is set
+    p = ROOT / "static" / "index.html"
+    t = p.read_text(encoding="utf-8")
+    t = t.replace("The HERMES_WEBUI_PASSWORD environment variable is currently set and takes precedence. Unset it and restart the server to manage the password from here.",
+                  "A password is set in the Shamash password setting where Shamash starts, and it takes precedence. Remove it there and restart Shamash to manage the password from here.")
+    # Help & about links: docs -> our README (the upstream docs name the upstream product), no 404s
+    t = t.replace(f'href="https://github.com/{FORK}/blob/master/docs/advanced-chat-setup.md#gateway-session-connection"',
+                  f'href="{README_URL}"')
+    t = t.replace(f'<a href="https://github.com/{FORK}" target="_blank" rel="noopener noreferrer" class="help-card-link">\n'
+                  '                    <span data-i18n="settings_help_docs_link">',
+                  f'<a href="{README_URL}" target="_blank" rel="noopener noreferrer" class="help-card-link">\n'
+                  '                    <span data-i18n="settings_help_docs_link">')
+    t = t.replace(f'href="https://github.com/{FORK}/issues"', f'href="https://github.com/{FORK}"')
+    p.write_text(t, encoding="utf-8")
+    p = ROOT / "api" / "routes.py"
+    t = p.read_text(encoding="utf-8")
+    t = t.replace('"HERMES_WEBUI_PASSWORD env var is set — it overrides the settings password. "\n'
+                  '                    "Unset the env var and restart the server before changing the password here.",',
+                  '"A password is set where Shamash starts, and it overrides the settings password. "\n'
+                  '                    "Remove it there and restart Shamash before changing the password here.",')
+    p.write_text(t, encoding="utf-8")
+
+
+# ---------------------------------------------------------------- sign-in page in the Shamash look
+# Looks only: the form, the passkey button, the SSO link, the error line and login.js are untouched.
+# /static/ is served signed out, so the font and the flame load from there (relative, like login.js).
+LOGIN_CSS = """<style>
+@font-face{font-family:Geist;src:url(static/shamash/Geist-Variable.woff2) format("woff2");font-weight:100 900;font-style:normal;font-display:swap}
+*{box-sizing:border-box;margin:0;padding:0}
+html{background:#0D0F0E}
+body{background:#0D0F0E;color:#E8ECEA;font-family:Geist,-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
+  -webkit-font-smoothing:antialiased;letter-spacing:-.005em;min-height:100vh;min-height:100dvh;
+  display:flex;align-items:center;justify-content:center;padding:24px 16px}
+.card{background:#141716;border:1px solid rgba(255,255,255,.07);border-radius:16px;padding:36px 32px 32px;
+  width:100%;max-width:340px;text-align:center;box-shadow:0 12px 40px rgba(0,0,0,.45)}
+.logo{width:56px;height:56px;margin:0 auto 14px;display:flex;align-items:center;justify-content:center;
+  border-radius:14px;background:radial-gradient(circle at 50% 55%,rgba(63,180,140,.22),rgba(63,180,140,0) 70%)}
+.logo img{width:40px;height:40px;display:block}
+h1{font-size:19px;font-weight:600;letter-spacing:-.02em;margin-bottom:4px}
+.sub{font-size:13px;color:#8A938F;margin-bottom:24px}
+input{width:100%;padding:11px 14px;border-radius:10px;border:1px solid rgba(255,255,255,.1);
+  background:rgba(255,255,255,.035);color:#E8ECEA;font:inherit;font-size:15px;outline:none;margin-bottom:14px;
+  transition:border-color .15s,box-shadow .15s}
+input::placeholder{color:#6B746F}
+input:focus{border-color:rgba(63,180,140,.6);box-shadow:0 0 0 3px rgba(63,180,140,.15)}
+button{width:100%;padding:11px;border-radius:10px;border:1px solid #3FB48C;background:#3FB48C;
+  color:#0D0F0E;font:inherit;font-size:15px;font-weight:600;cursor:pointer;transition:background .15s,border-color .15s}
+button:hover{background:#4CC59B;border-color:#4CC59B}
+button:focus-visible,.oidc-login:focus-visible{outline:2px solid #3FB48C;outline-offset:2px}
+.oidc-login{display:block;margin-top:10px;padding:11px;border-radius:10px;text-decoration:none;
+  background:rgba(255,255,255,.035);border:1px solid rgba(63,180,140,.4);color:#3FB48C;
+  font-size:15px;font-weight:600;cursor:pointer;transition:background .15s}
+.oidc-login:hover{background:rgba(63,180,140,.1)}
+.passkey-login{margin-top:10px;background:rgba(255,255,255,.035);border-color:rgba(63,180,140,.4);color:#3FB48C}
+.passkey-login:hover{background:rgba(63,180,140,.1);border-color:rgba(63,180,140,.6)}
+.err{color:#F07A6A;font-size:13px;margin-top:12px;display:none}
+</style></head><body>"""
+LOGIN_LOGO = '<div class="logo"><img src="static/shamash/flame.svg" alt="" width="40" height="40"></div>'
+
+
+def patch_login_page():
+    p = ROOT / "api" / "routes.py"
+    t = p.read_text(encoding="utf-8")
+    start = t.find('_LOGIN_PAGE_HTML = """<!doctype html>')
+    end = t.find('</html>"""', start)
+    if start < 0 or end < 0:
+        sys.exit("rebrand: login page template not found in api/routes.py; update patch_login_page")
+    page = t[start:end]
+    new = re.sub(r"<style>.*?</style></head><body>", lambda m: LOGIN_CSS, page, count=1, flags=re.S)
+    new = new.replace('<div class="logo">{{BOT_NAME_INITIAL}}</div>', LOGIN_LOGO, 1)
+    if '<meta name="theme-color"' not in new:
+        new = new.replace('<meta name="viewport" content="width=device-width,initial-scale=1">',
+                          '<meta name="viewport" content="width=device-width,initial-scale=1">'
+                          '<meta name="theme-color" content="#0D0F0E">', 1)
+    p.write_text(t[:start] + new + t[end:], encoding="utf-8")
+
+
 def main():
     if "--check" in sys.argv:
         left = leftovers()
@@ -199,6 +387,10 @@ def main():
     patch_index()
     patch_i18n()
     patch_version_chips()
+    write_words_module()
+    patch_engine_text()
+    patch_rare_words()
+    patch_login_page()
     left = leftovers()
     print(f"Rebranded. Visible 'Hermes' left: {len(left)}")
     for h in left[:40]:

@@ -8,6 +8,7 @@ from __future__ import annotations
 from contextlib import nullcontext
 import logging
 import threading
+from api.shamash_words import shamash_words as _shamash_words
 from typing import Any
 
 logger = logging.getLogger(__name__)
@@ -99,7 +100,7 @@ def list_commands(_registry=None) -> list[dict[str, Any]]:
             continue
         out.append({
             'name': cmd.name,
-            'description': cmd.description,
+            'description': _shamash_words(cmd.description),
             'category': cmd.category,
             'aliases': list(cmd.aliases),
             'args_hint': cmd.args_hint,
@@ -118,7 +119,7 @@ def list_commands(_registry=None) -> list[dict[str, Any]]:
                 continue
             out.append({
                 'name': cmd_name,
-                'description': str(cmd_info.get('description', 'Plugin command')),
+                'description': _shamash_words(str(cmd_info.get('description', 'Plugin command'))),
                 'category': 'Plugin',
                 'aliases': [],
                 'args_hint': str(cmd_info.get('args_hint', '')),

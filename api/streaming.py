@@ -29,6 +29,7 @@ from typing import Optional
 
 logger = logging.getLogger(__name__)
 
+from api.shamash_words import shamash_words as _shamash_words
 from api.config import (
     get_config,
     STREAMS, STREAMS_LOCK, CANCEL_FLAGS, AGENT_INSTANCES, STREAM_PARTIAL_TEXT,
@@ -2444,7 +2445,8 @@ def _classify_provider_error(
 
 def _provider_error_payload(message: str, err_type: str, hint: str = '') -> dict:
     """Build a bounded, redacted apperror payload with provider details."""
-    _message = str(message or '')
+    _message = _shamash_words(str(message or ''))
+    hint = _shamash_words(hint)
     _safe_message = _redact_text(_message).strip() if _message else ''
     payload: dict = {'message': _safe_message or _message, 'type': err_type}
     if hint:

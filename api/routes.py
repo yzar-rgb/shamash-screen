@@ -15302,36 +15302,41 @@ def _login_locale_from_accept_language(header: str | None) -> str | None:
 
 # ── Login page (self-contained, no external deps) ────────────────────────────
 _LOGIN_PAGE_HTML = """<!doctype html>
-<html lang="{{LANG}}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="{{LANG}}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0D0F0E">
 <title>{{BOT_NAME}} — {{LOGIN_TITLE}}</title>
 <style>
+@font-face{font-family:Geist;src:url(static/shamash/Geist-Variable.woff2) format("woff2");font-weight:100 900;font-style:normal;font-display:swap}
 *{box-sizing:border-box;margin:0;padding:0}
-body{background:#1a1a2e;color:#e8e8f0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
-  height:100vh;display:flex;align-items:center;justify-content:center}
-.card{background:#16213e;border:1px solid rgba(255,255,255,.08);border-radius:16px;padding:36px 32px;
-  width:320px;text-align:center;box-shadow:0 8px 32px rgba(0,0,0,.3)}
-.logo{width:48px;height:48px;border-radius:12px;background:linear-gradient(145deg,#e8a030,#e94560);
-  display:flex;align-items:center;justify-content:center;font-weight:800;font-size:20px;color:#fff;
-  margin:0 auto 12px;box-shadow:0 2px 12px rgba(233,69,96,.3)}
-h1{font-size:18px;font-weight:600;margin-bottom:4px}
-.sub{font-size:12px;color:#8888aa;margin-bottom:24px}
-input{width:100%;padding:10px 14px;border-radius:10px;border:1px solid rgba(255,255,255,.1);
-  background:rgba(255,255,255,.04);color:#e8e8f0;font-size:14px;outline:none;margin-bottom:14px;
-  transition:border-color .15s}
-input:focus{border-color:rgba(124,185,255,.5);box-shadow:0 0 0 3px rgba(124,185,255,.1)}
-button{width:100%;padding:10px;border-radius:10px;border:none;background:rgba(124,185,255,.15);
-  border:1px solid rgba(124,185,255,.3);color:#7cb9ff;font-size:14px;font-weight:600;cursor:pointer;
-  transition:all .15s}
-button:hover{background:rgba(124,185,255,.25)}
-.oidc-login{display:block;margin-top:10px;padding:10px;border-radius:10px;text-decoration:none;
-  background:rgba(255,255,255,.04);border:1px solid rgba(111,214,164,.35);color:#6fd6a4;
-  font-size:14px;font-weight:600;cursor:pointer;transition:all .15s}
-.oidc-login:hover{background:rgba(111,214,164,.12)}
-.passkey-login{margin-top:10px;background:rgba(255,255,255,.04);border-color:rgba(232,160,48,.35);color:#e8a030}
-.err{color:#e94560;font-size:12px;margin-top:10px;display:none}
+html{background:#0D0F0E}
+body{background:#0D0F0E;color:#E8ECEA;font-family:Geist,-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
+  -webkit-font-smoothing:antialiased;letter-spacing:-.005em;min-height:100vh;min-height:100dvh;
+  display:flex;align-items:center;justify-content:center;padding:24px 16px}
+.card{background:#141716;border:1px solid rgba(255,255,255,.07);border-radius:16px;padding:36px 32px 32px;
+  width:100%;max-width:340px;text-align:center;box-shadow:0 12px 40px rgba(0,0,0,.45)}
+.logo{width:56px;height:56px;margin:0 auto 14px;display:flex;align-items:center;justify-content:center;
+  border-radius:14px;background:radial-gradient(circle at 50% 55%,rgba(63,180,140,.22),rgba(63,180,140,0) 70%)}
+.logo img{width:40px;height:40px;display:block}
+h1{font-size:19px;font-weight:600;letter-spacing:-.02em;margin-bottom:4px}
+.sub{font-size:13px;color:#8A938F;margin-bottom:24px}
+input{width:100%;padding:11px 14px;border-radius:10px;border:1px solid rgba(255,255,255,.1);
+  background:rgba(255,255,255,.035);color:#E8ECEA;font:inherit;font-size:15px;outline:none;margin-bottom:14px;
+  transition:border-color .15s,box-shadow .15s}
+input::placeholder{color:#6B746F}
+input:focus{border-color:rgba(63,180,140,.6);box-shadow:0 0 0 3px rgba(63,180,140,.15)}
+button{width:100%;padding:11px;border-radius:10px;border:1px solid #3FB48C;background:#3FB48C;
+  color:#0D0F0E;font:inherit;font-size:15px;font-weight:600;cursor:pointer;transition:background .15s,border-color .15s}
+button:hover{background:#4CC59B;border-color:#4CC59B}
+button:focus-visible,.oidc-login:focus-visible{outline:2px solid #3FB48C;outline-offset:2px}
+.oidc-login{display:block;margin-top:10px;padding:11px;border-radius:10px;text-decoration:none;
+  background:rgba(255,255,255,.035);border:1px solid rgba(63,180,140,.4);color:#3FB48C;
+  font-size:15px;font-weight:600;cursor:pointer;transition:background .15s}
+.oidc-login:hover{background:rgba(63,180,140,.1)}
+.passkey-login{margin-top:10px;background:rgba(255,255,255,.035);border-color:rgba(63,180,140,.4);color:#3FB48C}
+.passkey-login:hover{background:rgba(63,180,140,.1);border-color:rgba(63,180,140,.6)}
+.err{color:#F07A6A;font-size:13px;margin-top:12px;display:none}
 </style></head><body>
 <div class="card">
-  <div class="logo">{{BOT_NAME_INITIAL}}</div>
+  <div class="logo"><img src="static/shamash/flame.svg" alt="" width="40" height="40"></div>
   <h1>{{BOT_NAME}}</h1>
   <p class="sub">{{LOGIN_SUBTITLE}}</p>
   <form id="login-form" data-invalid-pw="{{LOGIN_INVALID_PW}}" data-conn-failed="{{LOGIN_CONN_FAILED}}">
@@ -22814,8 +22819,8 @@ def handle_post(handler, parsed) -> bool:
             if os.getenv("HERMES_WEBUI_PASSWORD", "").strip():
                 return bad(
                     handler,
-                    "HERMES_WEBUI_PASSWORD env var is set — it overrides the settings password. "
-                    "Unset the env var and restart the server before changing the password here.",
+                    "A password is set where Shamash starts, and it overrides the settings password. "
+                    "Remove it there and restart Shamash before changing the password here.",
                     409,
                 )
 

@@ -367,7 +367,15 @@
       settings_tab_system: 'System details', settings_tab_help: 'Help & about',
       kanban_no_data: 'Nothing on the board yet', kanban_unavailable: 'Board unavailable',
       kanban_view_lanes_saved: 'Board view: lanes by helper', kanban_view_consolidated_saved: 'Board view: all in one',
-      kanban_view_update_failed: 'Could not change the board view: '
+      kanban_view_update_failed: 'Could not change the board view: ',
+      sessions_source_webui: 'Screen chats ({0})', sessions_source_cli: 'Terminal chats ({0})',
+      agent_soul: "Shamash's identity", no_soul_yet: 'No identity written yet.',
+      profiles_empty_title: 'Select a helper',
+      profiles_empty_sub: 'Pick a helper from the list to see and change its settings, or make a new one.',
+      workspaces_empty_title: 'Select a folder',
+      workspaces_empty_sub: 'Pick a folder from the list to see its files and settings, or add a new one.',
+      settings_help_issue_desc: 'The Shamash screen project page on GitHub.',
+      settings_help_issue_link: 'Open project page'
     };
     // the top title bar has no word for the Board page: give it the same one
     try { if (typeof APP_TITLEBAR_KEYS !== 'undefined' && APP_TITLEBAR_KEYS && !APP_TITLEBAR_KEYS.kanban) APP_TITLEBAR_KEYS.kanban = 'tab_kanban'; } catch (_) {}
@@ -379,6 +387,9 @@
   var ADVANCED = ['providers', 'plugins', 'extensions', 'system', 'help'];
   var advFold = null, advToggle = null, signinItem = null, macItem = null, macPane = null;
   var signinMode = false;
+  // Our own entries (Sign-in & passkeys, Your Mac) are not upstream sections. Remember which one is
+  // open, and on which upstream section it sits, so reopening Settings comes back to it (B6).
+  var shActive = null; // { id: 'signin' | 'mac', base: '<upstream section>' }
 
   function menuItem(id, label, icon) {
     var b = el('button', 'side-menu-item sh-menu-item', svg(icon, 16) + '<span></span>');
@@ -403,14 +414,15 @@
       else if (which) it.classList.remove('active');
     });
   }
-  function openSignin() {
+  function openSignin(focusEl) {
     ensureSettings();
     signinMode = true;
     try { switchSettingsSection('system', { fromSidebarItem: true }); } catch (_) {}
     signinMode = false;
+    shActive = { id: 'signin', base: 'system' };
     markMenu('signin');
     var target = byId('settingsPassword');
-    var field = target && (target.closest('.settings-field') || target);
+    var field = (focusEl && focusEl.nodeType === 1 && focusEl.isConnected && focusEl.getClientRects().length) ? focusEl : (target && (target.closest('.settings-field') || target));
     if (field) {
       setTimeout(guard(function () {
         field.scrollIntoView({ block: 'start', behavior: 'smooth' });
@@ -419,12 +431,17 @@
       }), 80);
     }
   }
-  function openMac() {
-    ensureSettings();
+  function showMac() {
     buildMacPane();
     qa('#mainSettings .settings-pane').forEach(function (p) { p.classList.remove('active'); });
     if (macPane) macPane.classList.add('active');
     markMenu('mac');
+  }
+  function openMac() {
+    ensureSettings();
+    var cur = (typeof _currentSettingsSection !== 'undefined' && _currentSettingsSection) || 'conversation';
+    shActive = { id: 'mac', base: cur };
+    showMac();
     try { if (typeof _closeMobileSidebarAfterPanelSelection === 'function') _closeMobileSidebarAfterPanelSelection(); } catch (_) {}
   }
   function buildMacPane() {
@@ -449,18 +466,77 @@
   function wrapSwitchSettings() {
     var orig = window.switchSettingsSection;
     if (typeof orig !== 'function' || orig.__shWrapped) return;
-    var wrapped = function (name) {
+    var wrapped = function (name, opts) {
+      // A call with options is a choice (menu item, search result); without, Settings is
+      // reopening on the section it remembers. Only a choice of something else leaves our entry.
+      var reentry = !opts && !signinMode;
+      if (!signinMode && shActive && !(reentry && name === shActive.base)) shActive = null;
       var r = orig.apply(this, arguments);
       try {
+        if (curPanel() !== 'settings') return r; // only remembered for later: nothing on screen changed
+        if (shActive && reentry) {
+          if (shActive.id === 'mac') showMac();
+          else markMenu(shActive.id);
+          return r; // our entries sit outside Advanced: leave the fold as it is
+        }
         if (macPane) macPane.classList.remove('active');
         if (!signinMode) qa('#settingsMenu [data-sh-settings]').forEach(function (it) { it.classList.remove('active'); });
         var sec = (typeof _currentSettingsSection !== 'undefined' && _currentSettingsSection) || name;
-        if (ADVANCED.indexOf(sec) !== -1 && advFold && advFold.hidden && !signinMode && curPanel() === 'settings') setAdvOpen(true);
+        if (ADVANCED.indexOf(sec) !== -1 && advFold && advFold.hidden && !signinMode) setAdvOpen(true);
       } catch (_) {}
       return r;
     };
     wrapped.__shWrapped = true;
     window.switchSettingsSection = wrapped;
+  }
+  // Settings search knows only the upstream panes: add our two entries to its list (B7).
+  var SEARCH_ENTRIES = [
+    { id: 'signin', section: 'Sign-in & passkeys', label: 'Password and passkeys',
+      words: 'sign in signin login log in password passkey passkeys passwordless lock security access' },
+    { id: 'mac', section: 'Your Mac', label: 'Clicks on your Mac, keeping it awake',
+      words: 'mac macbook computer clicks typing apps awake sleep battery prevent automatic sleeping' }
+  ];
+  function wrapSettingsSearch() {
+    var origCollect = window._collectSettingsIndex;
+    if (typeof origCollect === 'function' && !origCollect.__shWrapped) {
+      var collect = function () {
+        var index = origCollect.apply(this, arguments);
+        try {
+          if (Array.isArray(index)) {
+            // the password and passkey fields upstream lists under System: shown (and opened) as ours
+            var pw = byId('settingsPassword');
+            index.forEach(function (entry) {
+              var f = entry && entry.el;
+              if (!f || entry.sectionKey !== 'system' || typeof f.contains !== 'function') return;
+              if ((pw && f.contains(pw)) || f.id === 'passkeysSettingsBlock') {
+                entry.sectionKey = 'Sign-in & passkeys';
+                entry.shamashEntry = 'signin';
+              }
+            });
+            SEARCH_ENTRIES.forEach(function (e) {
+              index.unshift({
+                label: e.label, titleText: e.section + ' ' + e.label, valueText: '', descriptionText: e.words,
+                searchBlob: e.section + ' ' + e.label + ' ' + e.words, sectionKey: e.section, shamashEntry: e.id
+              });
+            });
+            index.forEach(function (entry, i) { entry._settingsSearchIndex = i; });
+          }
+        } catch (_) {}
+        return index;
+      };
+      collect.__shWrapped = true;
+      window._collectSettingsIndex = collect;
+    }
+    var origNav = window._navigateToSettingsField;
+    if (typeof origNav === 'function' && !origNav.__shWrapped) {
+      var nav = function (entry) {
+        if (entry && entry.shamashEntry === 'signin') return openSignin(entry.el);
+        if (entry && entry.shamashEntry === 'mac') return openMac();
+        return origNav.apply(this, arguments);
+      };
+      nav.__shWrapped = true;
+      window._navigateToSettingsField = nav;
+    }
   }
   function buildSettings() {
     var menu = q('#settingsMenu .settings-menu-items');
@@ -578,6 +654,7 @@
     buildSubnav();
     wrapSwitchPanel();
     wrapSwitchSettings();
+    wrapSettingsSearch();
     buildSettings();
     ['settingsPanePlugins', 'settingsPaneExtensions', 'settingsPaneProviders'].forEach(watchPane);
     watchShell();

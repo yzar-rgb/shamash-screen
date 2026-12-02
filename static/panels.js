@@ -1016,7 +1016,7 @@ function _cronGatewayNoticeHtml(status) {
       : isRemoteUnreachable
         ? 'The gateway health endpoint is not reachable from WebUI. Verify the configured gateway URL env var (`GATEWAY_HEALTH_URL`, `HERMES_GATEWAY_HEALTH_URL`, `HERMES_API_URL`, or `HERMES_WEBUI_GATEWAY_BASE_URL`) points to a reachable gateway service and network path before relying on cron ticking.'
         : 'In Shamash, scheduled jobs require the Shamash gateway daemon to be running. Start the gateway container or `shamash gateway` before relying on offline scheduled runs.';
-  const docsHref = 'https://github.com/yzar-rgb/shamash-screen/blob/master/docs/docker.md#scheduled-jobs-and-the-gateway-daemon';
+  const docsHref = 'https://github.com/yzar-rgb/shamash-screen/blob/shamash/shamash/README.md';
   const helpLink = notConfigured || isRemoteUnreachable || isStaleMetadata
     ? `<p><a href="${docsHref}" target="_blank" rel="noopener">How to enable scheduled jobs in Docker ↗</a></p>`
     : '';
@@ -1507,7 +1507,7 @@ function _cronScriptCardHtml(job){
         <div class="detail-card-title">${esc(t('cron_script_card_title') || 'Script')}</div>
         <div class="detail-script">${esc(script)}</div>
         ${workdirRow}
-        <div class="detail-hint cron-script-card-hint">${esc(t('cron_script_path_hint') || 'Resolved under ~/.hermes/scripts/ unless an absolute path. Edit the script file on the server to change behavior.')}</div>
+        <div class="detail-hint cron-script-card-hint">${esc(t('cron_script_path_hint') || 'Looked up in your Shamash scripts folder unless it is a full path. Edit the script file on the computer to change what it does.')}</div>
       </div>`;
 }
 
@@ -2002,7 +2002,7 @@ function _renderCronForm({ name, schedule, prompt, deliver, profile, toast_notif
         <div class="detail-form-row">
           <label for="cronFormScript">${esc(t('cron_script_path_label') || 'Script path')}</label>
           <input type="text" id="cronFormScript" value="${esc(script || '')}" readonly autocomplete="off">
-          <div class="detail-form-hint">${esc(t('cron_script_path_hint') || 'Resolved under ~/.hermes/scripts/ unless an absolute path. Edit the script file on the server to change behavior.')}</div>
+          <div class="detail-form-hint">${esc(t('cron_script_path_hint') || 'Looked up in your Shamash scripts folder unless it is a full path. Edit the script file on the computer to change what it does.')}</div>
         </div>` : '';
   const skillsBlock = isNoAgent ? '' : `
         <div class="detail-form-row">
@@ -5049,7 +5049,7 @@ function _renderSystemHealthPanel() {
       <div class="system-health-head">
         <div>
           <div class="insights-card-title">System health</div>
-          <div class="system-health-sub">Current VPS resource usage</div>
+          <div class="system-health-sub">Computer usage right now</div>
         </div>
         <span class="system-health-status" id="systemHealthStatus"><span class="system-health-dot" aria-hidden="true"></span>Loading…</span>
       </div>
@@ -5084,19 +5084,19 @@ function _renderLlmWikiStatus(d) {
   const docsUrl = /^https?:\/\//i.test(rawDocsUrl) ? rawDocsUrl : '#';
   const toggleNote = status.toggle_available
     ? 'Toggle available from configured Shamash engine setting.'
-    : (status.toggle_reason || 'No stable LLM Wiki on/off config flag was detected, so this panel is read-only.');
+    : (status.toggle_reason || 'No stable Knowledge wiki on/off config flag was detected, so this panel is read-only.');
   const statusNote = isReady
-    ? 'LLM Wiki is configured and page metadata is visible without exposing wiki content.'
+    ? 'Knowledge wiki is configured and page metadata is visible without exposing wiki content.'
     : isEmpty
-      ? 'LLM Wiki exists but has no entity, concept, comparison, or query pages yet.'
+      ? 'Knowledge wiki exists but has no entity, concept, comparison, or query pages yet.'
       : isError
-        ? `Unable to inspect LLM Wiki status${status.error ? ': ' + status.error : ''}.`
-        : 'No LLM Wiki directory was found. Set WIKI_PATH or skills.config.wiki.path to enable status visibility.';
+        ? `Unable to inspect Knowledge wiki status${status.error ? ': ' + status.error : ''}.`
+        : 'No Knowledge wiki directory was found. Set WIKI_PATH or skills.config.wiki.path to enable status visibility.';
   return `
     <div class="insights-card wiki-status-card" id="llmWikiStatusCard">
       <div class="wiki-status-head">
         <div>
-          <div class="insights-card-title">LLM Wiki</div>
+          <div class="insights-card-title">Knowledge wiki</div>
           <div class="wiki-status-sub">Knowledge-base observability</div>
         </div>
         <span class="wiki-status-badge ${badgeClass}">${esc(badgeText)}</span>
