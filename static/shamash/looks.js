@@ -1,1 +1,104 @@
-// Shamash looks: see shamash/README.md
+// Shamash looks: four choosable looks in Settings > Appearance (the screen's own skin picker).
+// Glow (today's look, key "shamash", stays the default), Quiet Flame, Candlelight and Desk.
+// Each look = colour tokens (here) + fonts, flame colour and Home styling (looks.css / home.css).
+// The pick is remembered per browser by the skin system itself (localStorage "hermes-skin").
+// Looks only: no API calls, nothing sent anywhere.
+(function () {
+  'use strict';
+
+  var LOOKS = [
+    { value: 'shamash', name: 'Glow', scheme: 'dark', colors: ['#0D0F0E', '#3FB48C', '#EEF1EF'],
+      tokens: {
+        '--bg': '#0D0F0E', '--sidebar': '#101312', '--sidebar-text': '#A9B0AC',
+        '--surface': '#141716', '--surface2': '#1A1E1C', '--surface-subtle': '#1E2321', '--hover-bg': '#1A1E1C',
+        '--text': '#EEF1EF', '--text2': '#A9B0AC', '--muted': '#858C88',
+        '--accent': '#3FB48C', '--accent2': '#8FDDBF', '--accent3': '#1E7A5F',
+        '--accent-hover': '#4cc79c', '--accent-contrast': '#06120D', '--accent-text': '#8FDDBF',
+        '--accent-bg': 'rgba(63,180,140,0.10)', '--accent-bg-strong': 'rgba(63,180,140,0.22)', '--accent-rgb': '63, 180, 140',
+        '--border': 'rgba(255,255,255,0.07)', '--border2': 'rgba(255,255,255,0.11)',
+        '--user-bubble': '#1A1E1C', '--assistant-bubble': '#141716',
+        '--code-bg': '#101312', '--code-text': '#EEF1EF', '--link': '#8FDDBF',
+        '--success': '#3FB48C', '--warning': '#F2C46B', '--danger': '#FF9F8C', '--info': '#8FDDBF'
+      } },
+    { value: 'quietflame', name: 'Quiet Flame', scheme: 'dark', colors: ['#0D0F0E', '#3FB48C', '#B0B7B3'],
+      tokens: {
+        '--bg': '#0D0F0E', '--sidebar': '#0F1211', '--sidebar-text': '#B0B7B3',
+        '--surface': '#151817', '--surface2': '#1C201E', '--surface-subtle': '#1A1E1C', '--hover-bg': '#1A1E1C',
+        '--text': '#EEF1EF', '--text2': '#B0B7B3', '--muted': '#8A918D',
+        '--accent': '#3FB48C', '--accent2': '#8FDDBF', '--accent3': '#1E7A5F',
+        '--accent-hover': '#4cc79c', '--accent-contrast': '#06120D', '--accent-text': '#8FDDBF',
+        '--accent-bg': 'rgba(63,180,140,0.10)', '--accent-bg-strong': 'rgba(63,180,140,0.22)', '--accent-rgb': '63, 180, 140',
+        '--border': 'rgba(255,255,255,0.06)', '--border2': 'rgba(255,255,255,0.12)',
+        '--user-bubble': '#1C201E', '--assistant-bubble': '#151817',
+        '--code-bg': '#0F1211', '--code-text': '#EEF1EF', '--link': '#8FDDBF',
+        '--success': '#3FB48C', '--warning': '#F2C46B', '--danger': '#FF9F8C', '--info': '#8FDDBF'
+      } },
+    { value: 'candlelight', name: 'Candlelight', scheme: 'dark', colors: ['#121110', '#E8B45A', '#F3EEE5'],
+      tokens: {
+        '--bg': '#121110', '--sidebar': '#161412', '--sidebar-text': '#C9C1B4',
+        '--surface': '#1C1A17', '--surface2': '#25221E', '--surface-subtle': '#221F1B', '--hover-bg': '#221F1B',
+        '--text': '#F3EEE5', '--text2': '#C9C1B4', '--muted': '#A0988B',
+        '--accent': '#E8B45A', '--accent2': '#F2CF8F', '--accent3': '#A87A2E',
+        '--accent-hover': '#F0C270', '--accent-contrast': '#1A1206', '--accent-text': '#F2CF8F',
+        '--accent-bg': 'rgba(232,180,90,0.10)', '--accent-bg-strong': 'rgba(232,180,90,0.22)', '--accent-rgb': '232, 180, 90',
+        '--border': 'rgba(243,238,229,0.07)', '--border2': 'rgba(243,238,229,0.14)',
+        '--user-bubble': '#25221E', '--assistant-bubble': '#1C1A17',
+        '--code-bg': '#161412', '--code-text': '#F3EEE5', '--link': '#F2CF8F',
+        '--success': '#8FCB9B', '--warning': '#E8B45A', '--danger': '#FF9F8C', '--info': '#F2CF8F'
+      } },
+    { value: 'desk', name: 'Desk', scheme: 'light', colors: ['#F6F5F1', '#1E7A5F', '#16241D'],
+      tokens: {
+        '--bg': '#F6F5F1', '--sidebar': '#EFEEE8', '--sidebar-text': '#3E433F',
+        '--surface': '#FFFFFF', '--surface2': '#E9E7E0', '--surface-subtle': '#F1F0EB', '--hover-bg': '#E4E2DA',
+        '--text': '#161816', '--text2': '#3E433F', '--muted': '#5E635F',
+        '--accent': '#16241D', '--accent2': '#1E7A5F', '--accent3': '#16241D',
+        '--accent-hover': '#24372D', '--accent-contrast': '#FFFFFF', '--accent-text': '#1A6B53',
+        '--accent-bg': 'rgba(30,122,95,0.09)', '--accent-bg-strong': 'rgba(30,122,95,0.18)', '--accent-rgb': '30, 122, 95',
+        '--border': '#E3E1D9', '--border2': '#D6D3C9',
+        '--user-bubble': '#ECEAE3', '--assistant-bubble': '#FFFFFF',
+        '--code-bg': '#F1F0EB', '--code-text': '#161816', '--link': '#1A6B53',
+        '--success': '#1E7A5F', '--warning': '#8A5A00', '--danger': '#B3261E', '--info': '#1A6B53'
+      } }
+  ];
+  var KEYS = LOOKS.map(function (l) { return l.value; });
+
+  function register() {
+    if (typeof window.registerHermesSkin !== 'function') return false;
+    LOOKS.forEach(function (l) {
+      window.registerHermesSkin({ name: l.name, value: l.value, label: l.name, scheme: l.scheme, colors: l.colors, tokens: l.tokens });
+    });
+    return true;
+  }
+
+  // The 4 looks first in the picker; the other skins stay below them.
+  function orderPicker() {
+    var grid = document.getElementById('skinPickerGrid');
+    if (!grid) return;
+    for (var i = KEYS.length - 1; i >= 0; i--) {
+      var b = grid.querySelector('.skin-pick-btn[data-skin-val="' + KEYS[i] + '"]');
+      if (!b) continue;
+      b.classList.add('sh-look-btn');
+      if (grid.firstElementChild !== b) grid.insertBefore(b, grid.firstElementChild);
+    }
+  }
+
+  // Mark the html element so CSS can tell "one of our looks" apart from the upstream skins.
+  function mark() {
+    var k = (document.documentElement.dataset.skin || '').toLowerCase();
+    document.documentElement.classList.toggle('sh-look', KEYS.indexOf(k) >= 0);
+  }
+
+  function start() {
+    if (!register()) { setTimeout(start, 150); return; }
+    mark();
+    orderPicker();
+    new MutationObserver(mark).observe(document.documentElement, { attributes: true, attributeFilter: ['data-skin'] });
+    // the picker is rebuilt whenever Settings opens or a skin registers: keep our order
+    var grid = document.getElementById('skinPickerGrid');
+    if (grid) new MutationObserver(function () {
+      var first = grid.firstElementChild;
+      if (first && first.dataset.skinVal !== KEYS[0]) orderPicker();
+    }).observe(grid, { childList: true });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();
