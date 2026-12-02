@@ -388,7 +388,8 @@ def patch_update_labels():
     p.write_text(t, encoding="utf-8")
     p = ROOT / "static" / "i18n.js"   # English Preferences wording (the first, English block only)
     t = p.read_text(encoding="utf-8")
-    t = t.replace("settings_label_ignore_agent_updates: 'Ignore Agent updates',", "settings_label_ignore_agent_updates: 'Ignore engine updates',", 1)
+    if "'Ignore engine updates'" not in t:   # only once, only English (the first block)
+        t = t.replace("settings_label_ignore_agent_updates: 'Ignore Agent updates',", "settings_label_ignore_agent_updates: 'Ignore engine updates',", 1)
     t = t.replace("'Show a banner when newer versions of the WebUI or Agent are available. Runs a background git fetch periodically.'",
                   "'Show a banner when a newer Shamash screen or engine is available. Checks in the background now and then.'", 1)
     p.write_text(t, encoding="utf-8")
