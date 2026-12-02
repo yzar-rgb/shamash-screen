@@ -2563,7 +2563,7 @@ def summarize_update_payload(updates: dict, llm_callback=None, *, target: str | 
         updates = {}
     requested_target = target if target in ('webui', 'agent') else None
     details = []
-    for key, label in (('webui', 'WebUI'), ('agent', 'Agent')):
+    for key, label in (('webui', 'Screen'), ('agent', 'Engine')):
         if requested_target and key != requested_target:
             continue
         info = updates.get(key)

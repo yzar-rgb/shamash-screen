@@ -13609,16 +13609,16 @@ async function checkUpdatesNow(channelOverride){
       const formatUpdateError=(typeof _formatUpdateCheckError==='function')
         ? _formatUpdateCheckError
         : ((label,info)=>info&&info.error?label:null);
-      const webuiError=formatUpdateError('WebUI',data.webui);
-      const agentError=formatUpdateError('Agent',data.agent);
+      const webuiError=formatUpdateError('Screen',data.webui);
+      const agentError=formatUpdateError('Engine',data.agent);
       if(webuiError) errorParts.push(webuiError);
       if(agentError) errorParts.push(agentError);
       const parts=[];
       const formatUpdatePart=(typeof _formatUpdateTargetStatus==='function')
         ? _formatUpdateTargetStatus
         : ((label,info)=>info&&info.behind>0?label+': '+info.behind+' update'+(info.behind>1?'s':''):null);
-      const webuiPart=formatUpdatePart('WebUI',data.webui);
-      const agentPart=formatUpdatePart('Agent',data.agent);
+      const webuiPart=formatUpdatePart('Screen',data.webui);
+      const agentPart=formatUpdatePart('Engine',data.agent);
       if(webuiPart) parts.push(webuiPart);
       if(agentPart) parts.push(agentPart);
       const manualInstruction=(typeof _formatManualUpdateInstruction==='function')
@@ -13628,8 +13628,8 @@ async function checkUpdatesNow(channelOverride){
       // checkout + one no-git install) never hides the "can't check" state
       // behind an up-to-date summary (#4356).
       const noGitParts=[];
-      if(data.webui&&data.webui.no_git&&!data.webui.manual_update) noGitParts.push('WebUI');
-      if(data.agent&&data.agent.no_git&&!data.agent.ignored) noGitParts.push('Agent');
+      if(data.webui&&data.webui.no_git&&!data.webui.manual_update) noGitParts.push('Screen');
+      if(data.agent&&data.agent.no_git&&!data.agent.ignored) noGitParts.push('Engine');
       // Release-tag context for the status line (display-only; update
       // decisions are made by the per-target checks above).  WebUI-first so
       // the suffix matches the panel's own version line order. No fallback to

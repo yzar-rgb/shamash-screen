@@ -372,6 +372,20 @@ def patch_login_page():
     p.write_text(t[:start] + new + t[end:], encoding="utf-8")
 
 
+
+def patch_update_labels():
+    """Update banner and 'What's new' say Screen / Engine, not WebUI / Agent."""
+    p = ROOT / "static" / "panels.js"
+    t = p.read_text(encoding="utf-8")
+    for fn in ("formatUpdateError", "formatUpdatePart"):
+        t = t.replace(f"{fn}('WebUI',", f"{fn}('Screen',").replace(f"{fn}('Agent',", f"{fn}('Engine',")
+    t = t.replace("noGitParts.push('WebUI')", "noGitParts.push('Screen')").replace("noGitParts.push('Agent')", "noGitParts.push('Engine')")
+    p.write_text(t, encoding="utf-8")
+    p = ROOT / "api" / "updates.py"
+    t = p.read_text(encoding="utf-8")
+    t = t.replace("(('webui', 'WebUI'), ('agent', 'Agent'))", "(('webui', 'Screen'), ('agent', 'Engine'))")
+    p.write_text(t, encoding="utf-8")
+
 def main():
     if "--check" in sys.argv:
         left = leftovers()
@@ -387,6 +401,7 @@ def main():
     patch_index()
     patch_i18n()
     patch_version_chips()
+    patch_update_labels()
     write_words_module()
     patch_engine_text()
     patch_rare_words()
