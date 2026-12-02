@@ -134,6 +134,11 @@ def patch_index():
     # empty-chat logo: green flame instead of the caduceus
     t = re.sub(r'<div class="empty-logo"><svg .*?</svg></div>',
                f'<div class="empty-logo shamash-logo">{FLAME_IMG}</div>', t, count=1, flags=re.S)
+    # Technical sections that only show the engine's own setting names, and the gallery of
+    # outside add-ons from the original project: hidden in Shamash (not needed, and safer).
+    if 'id="shamashHiddenSections"' not in t:
+        t = t.replace("</head>", '<style id="shamashHiddenSections">[data-settings-section="plugins"],'
+                      '[data-settings-section="extensions"]{display:none!important}</style>\n</head>', 1)
     # Help pane -> About: licenses card first, docs card points at our fork
     if 'id="shamashLicensesCard"' not in t:
         card = (
