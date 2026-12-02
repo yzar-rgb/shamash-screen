@@ -100,6 +100,9 @@ def copy_look():
         else:
             shutil.copy2(p, dst / p.name)
     shutil.copy2(HERE / "licenses.html", dst / "licenses.html")
+    for p in sorted((HERE / "ui").glob("*")):   # looks, home, layout (and their fonts)
+        if p.is_file():
+            shutil.copy2(p, dst / p.name)
     s = ROOT / "static"
     for src, name in [("flame.svg", "favicon.svg"), ("flame.svg", "favicon-512.svg"),
                       ("flame-32.png", "favicon-32.png"), ("flame-192.png", "favicon-192.png"),
@@ -115,6 +118,7 @@ def copy_look():
     (s / "manifest.json").write_text(json.dumps(m, indent=2) + "\n")
 
 
+UI_PARTS = ["looks", "home", "layout"]   # shamash/ui/<name>.css + .js, loaded after the page's own scripts
 FLAME_IMG = '<img class="shamash-mark" src="static/shamash/flame.svg" width="72" height="72" alt="">'
 
 
@@ -124,6 +128,13 @@ def patch_index():
     # built-in look: stylesheet + script (no extension settings needed)
     if "static/shamash/shamash.css" not in t:
         t = t.replace("</head>", '<link rel="stylesheet" href="static/shamash/shamash.css?v=__WEBUI_VERSION__">\n</head>', 1)
+    for name in UI_PARTS:
+        tag_css = f'<link rel="stylesheet" href="static/shamash/{name}.css?v=__WEBUI_VERSION__">'
+        tag_js = f'<script src="static/shamash/{name}.js?v=__WEBUI_VERSION__" defer></script>'
+        if tag_css not in t:
+            t = t.replace("</head>", tag_css + "\n</head>", 1)
+        if tag_js not in t:
+            t = t.replace("</body>", tag_js + "\n</body>", 1)
     if "static/shamash/shamash.js" not in t:
         t = t.replace('<script src="static/boot.js?v=__WEBUI_VERSION__" defer></script>',
                       '<script src="static/boot.js?v=__WEBUI_VERSION__" defer></script>\n'
@@ -134,11 +145,6 @@ def patch_index():
     # empty-chat logo: green flame instead of the caduceus
     t = re.sub(r'<div class="empty-logo"><svg .*?</svg></div>',
                f'<div class="empty-logo shamash-logo">{FLAME_IMG}</div>', t, count=1, flags=re.S)
-    # Technical sections that only show the engine's own setting names, and the gallery of
-    # outside add-ons from the original project: hidden in Shamash (not needed, and safer).
-    if 'id="shamashHiddenSections"' not in t:
-        t = t.replace("</head>", '<style id="shamashHiddenSections">[data-settings-section="plugins"],'
-                      '[data-settings-section="extensions"]{display:none!important}</style>\n</head>', 1)
     # Help pane -> About: licenses card first, docs card points at our fork
     if 'id="shamashLicensesCard"' not in t:
         card = (
