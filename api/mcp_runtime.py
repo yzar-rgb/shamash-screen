@@ -1,10 +1,10 @@
-"""Profile-bound view of Hermes Agent's in-process MCP runtime.
+"""Profile-bound view of Shamash engine's in-process MCP runtime.
 
 The MCP status page, the tool inventory and ``/reload-mcp`` read or reset
-Hermes Agent's MCP ledger from the HTTP request thread. Hermes Agent scopes
+Shamash engine's MCP ledger from the HTTP request thread. Shamash engine scopes
 that ledger per profile (connection key ``(profile_home_key, name)``) only
 when the calling task serves a *routed* profile, i.e. its context-local
-Hermes-home override differs from the process home. These helpers bind the
+Shamash-home override differs from the process home. These helpers bind the
 request profile's home (without touching ``os.environ``) and check that the
 agent's routing decision matches the profile WebUI resolved, so a read never
 shows another profile's connection and a reload never resets one.
@@ -34,7 +34,7 @@ SCOPE_UNAVAILABLE = "unavailable"    # profile scope could not be confirmed; run
 
 @dataclass(frozen=True)
 class McpRuntimeView:
-    """How the current context sees Hermes Agent's MCP runtime.
+    """How the current context sees Shamash engine's MCP runtime.
 
     ``trusted``: runtime reads/writes in this context belong to ``profile_home``.
     ``legacy``: the agent has no profile-scoped MCP ledger (process-wide by name).
@@ -81,9 +81,9 @@ def _routing_view(profile_home: Path, override_bound: bool) -> McpRuntimeView:
 
 @contextmanager
 def mcp_runtime_scope(purpose: str) -> Generator[McpRuntimeView, None, None]:
-    """Bind the active request profile for Hermes Agent MCP runtime calls.
+    """Bind the active request profile for Shamash engine MCP runtime calls.
 
-    Installs the context-local Hermes-home override and secret scope for the
+    Installs the context-local Shamash-home override and secret scope for the
     request profile (including the root profile) and restores them on exit,
     including on exceptions. Never mutates ``os.environ``, starts, or probes
     MCP servers.
@@ -112,7 +112,7 @@ def accepts_keywords(fn: Callable, *names: str) -> bool:
 
 
 # ── Ledger keys ──────────────────────────────────────────────────────────────
-# Hermes Agent's own helpers (``tools.mcp_tool_scope``) are preferred so the key
+# Shamash engine's own helpers (``tools.mcp_tool_scope``) are preferred so the key
 # shape has one owner; the lambdas only cover agents that predate that module.
 
 def _key_helper(name: str, fallback: Callable) -> Callable:
@@ -147,7 +147,7 @@ def ledger_key_serves_view(core: Any, key: Any, view: McpRuntimeView) -> bool:
     """True when the connection under *key* serves the profile in *view*.
 
     Owned by the view's registry scope, or adopted into it (a routed profile
-    sharing an identical connection; ``_server_tool_scopes``). Hermes Agent's
+    sharing an identical connection; ``_server_tool_scopes``). Shamash engine's
     own launch-profile view (scope ``None``) is process-wide, so this predicate
     is what narrows the root profile to its unscoped connections. Legacy agents
     have one process-wide ledger, so every key counts.

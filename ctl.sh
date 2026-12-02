@@ -23,7 +23,7 @@ usage() {
 Usage: ./ctl.sh <command> [args]
 
 Commands:
-  start [bootstrap args...]   Start Hermes WebUI as a background daemon
+  start [bootstrap args...]   Start Shamash as a background daemon
   stop                        Stop the daemon started by ctl.sh
   restart [bootstrap args...] Stop, then start again
   status                      Show daemon, host/port, log, and health status
@@ -129,7 +129,7 @@ _load_repo_dotenv_preserving_env() {
 
 _load_hermes_dotenv() {
   # Also load ~/.hermes/.env so that ${VAR} references in config.yaml can
-  # resolve against provider credentials defined in the Hermes env file.
+  # resolve against provider credentials defined in the Shamash env file.
   # Repo .env takes precedence (loaded above); variables already exported
   # into the shell environment (including those just set by repo .env) are
   # captured in preserved[] before _apply_env_file_safely runs and are
@@ -648,18 +648,18 @@ start_cmd() {
 
   local existing_pid
   if existing_pid="$(_current_pid 2>/dev/null)"; then
-    echo "[ctl] Hermes WebUI is already running (PID ${existing_pid})"
+    echo "[ctl] Shamash is already running (PID ${existing_pid})"
     return 0
   fi
   local launchd_pid
   if launchd_pid="$(_launchd_webui_pid 2>/dev/null)"; then
-    echo "[ctl] Refusing to start a second Hermes WebUI while launchd job ${HERMES_WEBUI_LAUNCHD_LABEL:-${DEFAULT_LAUNCHD_LABEL}} is running (PID ${launchd_pid})." >&2
+    echo "[ctl] Refusing to start a second Shamash while launchd job ${HERMES_WEBUI_LAUNCHD_LABEL:-${DEFAULT_LAUNCHD_LABEL}} is running (PID ${launchd_pid})." >&2
     echo "[ctl] Use launchctl kickstart -k gui/$(id -u)/${HERMES_WEBUI_LAUNCHD_LABEL:-${DEFAULT_LAUNCHD_LABEL}} or disable the launchd job before using ctl.sh start." >&2
     return 2
   fi
   local systemd_conflict
   if systemd_conflict="$(_systemd_webui_conflict 2>/dev/null)"; then
-    echo "[ctl] Refusing to start a second Hermes WebUI: systemd ${systemd_conflict}." >&2
+    echo "[ctl] Refusing to start a second Shamash: systemd ${systemd_conflict}." >&2
     echo "[ctl] Manage that instance with systemctl instead (e.g. sudo systemctl restart ${HERMES_WEBUI_SYSTEMD_UNIT:-hermes-webui.service}), or disable the unit before using ctl.sh start. Set HERMES_WEBUI_CTL_ALLOW_SYSTEMD_CONFLICT=1 to override." >&2
     return 2
   fi
@@ -710,7 +710,7 @@ start_cmd() {
   local grace_steps=$(( grace * 4 )) step=0 healthy=0
   while (( step < grace_steps )); do
     if ! _is_alive "${pid}"; then
-      echo "[ctl] Hermes WebUI failed to stay running. Log: ${LOG_FILE}" >&2
+      echo "[ctl] Shamash failed to stay running. Log: ${LOG_FILE}" >&2
       rm -f "${PID_FILE}" "${STATE_FILE}"
       return 1
     fi
@@ -722,11 +722,11 @@ start_cmd() {
     step=$(( step + 1 ))
   done
   if ! _is_alive "${pid}"; then
-    echo "[ctl] Hermes WebUI failed to stay running. Log: ${LOG_FILE}" >&2
+    echo "[ctl] Shamash failed to stay running. Log: ${LOG_FILE}" >&2
     rm -f "${PID_FILE}" "${STATE_FILE}"
     return 1
   fi
-  echo "[ctl] Started Hermes WebUI (PID ${pid})"
+  echo "[ctl] Started Shamash (PID ${pid})"
   echo "[ctl] Bound: ${CTL_HOST}:${CTL_PORT}"
   echo "[ctl] Log: ${LOG_FILE}"
   if (( ! healthy )); then
@@ -757,7 +757,7 @@ stop_cmd() {
   ensure_home
   local pid
   if ! pid="$(_pid_from_file 2>/dev/null)"; then
-    echo "[ctl] Hermes WebUI is stopped"
+    echo "[ctl] Shamash is stopped"
     # Warn BEFORE deleting the state file: it carries the saved host/port
     # binding the probe needs when the instance was started off-default.
     _warn_if_unmanaged_instance_serving
@@ -787,7 +787,7 @@ stop_cmd() {
     drain_seconds="$(_shutdown_drain_budget_seconds)"
   fi
   local wait_seconds=$((drain_seconds + STOP_WAIT_MARGIN_SECONDS))
-  echo "[ctl] Stopping Hermes WebUI (PID ${pid}); active runs may take up to ${drain_seconds}s to drain"
+  echo "[ctl] Stopping Shamash (PID ${pid}); active runs may take up to ${drain_seconds}s to drain"
   _stop_webui_pid "${pid}" TERM
   local ticks=$((wait_seconds * 10)) i=0
   while [[ ${i} -lt ${ticks} ]]; do

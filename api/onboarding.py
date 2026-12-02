@@ -1,4 +1,4 @@
-"""Hermes Web UI -- first-run onboarding helpers."""
+"""Shamash -- first-run onboarding helpers."""
 
 from __future__ import annotations
 
@@ -231,7 +231,7 @@ _PROVIDER_CATEGORIES = [
 _UNSUPPORTED_PROVIDER_NOTE = (
     "Advanced provider flows such as Nous Portal and GitHub Copilot are still "
     "terminal-first. OpenAI Codex and Anthropic Claude Code can be authenticated in this onboarding flow "
-    "when your Hermes config selects the corresponding provider."
+    "when your Shamash config selects the corresponding provider."
 )
 
 
@@ -280,7 +280,7 @@ def _save_yaml_config(config_path: Path, config: dict) -> None:
     try:
         from api import yaml_compat as _yaml
     except ImportError as exc:
-        raise RuntimeError("PyYAML is required to write Hermes config.yaml") from exc
+        raise RuntimeError("PyYAML is required to write Shamash config.yaml") from exc
 
     config_path.parent.mkdir(parents=True, exist_ok=True)
     _atomic_write_text(
@@ -669,9 +669,9 @@ def _provider_oauth_authenticated(provider: str, hermes_home: "Path") -> bool:
     """Return True if the provider has valid OAuth credentials.
 
     Reads the profile-scoped auth.json directly so onboarding respects the
-    requested Hermes home. Known OAuth providers may store auth either in the
+    requested Shamash home. Known OAuth providers may store auth either in the
     legacy providers[provider_id] singleton state or in credential_pool entries
-    used by current Hermes runtime auth resolution.
+    used by current Shamash runtime auth resolution.
     """
     provider = (provider or "").strip().lower()
     provider = {"claude": "anthropic", "claude-code": "anthropic"}.get(provider, provider)
@@ -771,22 +771,22 @@ def _status_from_runtime(cfg: dict, imports_ok: bool) -> dict:
         state = "agent_unavailable"
         note_key = "onboarding_notice_system_unavailable"
         note = (
-            "Hermes is not fully importable from the Web UI yet. Finish bootstrap or fix the "
+            "Shamash is not fully importable from the Web UI yet. Finish bootstrap or fix the "
             "agent install before provider setup will work."
         )
     elif chat_ready:
         state = "ready"
         note_key = "onboarding_notice_system_ready"
         provider_name = _PROVIDER_DISPLAY.get(
-            provider, provider.title() if provider else "Hermes"
+            provider, provider.title() if provider else "Shamash"
         )
-        note = f"Hermes is minimally configured and ready to chat via {provider_name}."
+        note = f"Shamash is minimally configured and ready to chat via {provider_name}."
     elif provider_configured:
         state = "provider_incomplete"
         if provider == "custom" and not base_url:
             note_key = "onboarding_notice_custom_base_url_required"
             note = (
-                "Hermes has a saved provider/model selection, but the custom "
+                "Shamash has a saved provider/model selection, but the custom "
                 "provider still needs a base URL. Add the API key too if that "
                 "server requires one."
             )
@@ -802,13 +802,13 @@ def _status_from_runtime(cfg: dict, imports_ok: bool) -> dict:
         else:
             note_key = "onboarding_notice_provider_api_key_required"
             note = (
-                "Hermes has a saved provider/model selection but still needs the "
+                "Shamash has a saved provider/model selection but still needs the "
                 "API key required to chat."
             )
     else:
         state = "needs_provider"
         note_key = "onboarding_notice_provider_choice_required"
-        note = "Hermes is installed, but you still need to choose a provider and save working credentials."
+        note = "Shamash is installed, but you still need to choose a provider and save working credentials."
 
     return {
         "provider_configured": provider_configured,
@@ -906,9 +906,9 @@ def get_onboarding_status() -> dict:
     skip_requested = skip_env in {"1", "true", "yes"}
     auto_completed = skip_requested  # unconditional: operator says skip, we skip
 
-    # Auto-complete for existing Hermes users: if config.yaml already exists
+    # Auto-complete for existing Shamash users: if config.yaml already exists
     # AND the provider is configured (or the system is chat_ready), treat onboarding
-    # as done.  These users configured Hermes via the CLI before the Web UI existed;
+    # as done.  These users configured Shamash via the CLI before the Web UI existed;
     # they must never be shown the first-run wizard — it would silently overwrite their
     # config.  We use provider_configured (not chat_ready) so that users with
     # non-wizard providers (ollama-cloud, deepseek, xai, kimi, etc.) are not forced
@@ -961,7 +961,7 @@ def get_onboarding_status() -> dict:
             "default_workspace": settings.get("default_workspace")
             or str(DEFAULT_WORKSPACE),
             "password_enabled": is_auth_enabled(),
-            "bot_name": settings.get("bot_name") or "Hermes",
+            "bot_name": settings.get("bot_name") or "Shamash",
         },
         "system": {
             "hermes_found": bool(_HERMES_FOUND),
@@ -1022,7 +1022,7 @@ def apply_onboarding_setup(body: dict) -> dict:
         return {
             "error": "config_exists",
             "message": (
-                "Hermes is already configured (config.yaml exists). "
+                "Shamash is already configured (config.yaml exists). "
                 "Pass confirm_overwrite=true to overwrite it."
             ),
             "requires_confirm": True,

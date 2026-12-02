@@ -1,5 +1,5 @@
 """
-Hermes Web UI -- Route handlers for GET and POST endpoints.
+Shamash -- Route handlers for GET and POST endpoints.
 Extracted from server.py (Sprint 11) so server.py is a thin shell.
 """
 
@@ -1203,11 +1203,11 @@ def _refuse_cross_profile_chat_start_before_load(handler, body) -> bool:
 
 
 def _is_profile_agnostic_foreign_session(cli_meta) -> bool:
-    """Return whether a foreign-session row lives outside the Hermes profile tree.
+    """Return whether a foreign-session row lives outside the Shamash profile tree.
 
     Claude Code transcripts are scanned straight out of ``~/.claude/projects``
     by ``get_claude_code_sessions()``, which stamps ``profile: None`` on every
-    row because the JSONL files belong to no Hermes profile at all. The sidebar
+    row because the JSONL files belong to no Shamash profile at all. The sidebar
     lists them under whichever profile is active, but ``_profiles_match``
     coerces ``None`` to ``'default'``, so the detail-load profile gate 404s
     every one of them as soon as the active profile is a named (non-root) one —
@@ -1227,7 +1227,7 @@ def _is_profile_agnostic_foreign_session(cli_meta) -> bool:
         str(cli_meta.get("source_tag") or "").strip().lower(),
         str(cli_meta.get("raw_source") or "").strip().lower(),
     }
-    # Profile-less external-agent rows that live outside the Hermes profile tree.
+    # Profile-less external-agent rows that live outside the Shamash profile tree.
     # Claude Code: scanned from ~/.claude/projects; Codex: scanned from ~/.codex/
     profile_agnostic_sources = {CLAUDE_CODE_SOURCE}
     try:
@@ -1373,7 +1373,7 @@ def _guard_request_session_visibility(handler, parsed, body=None, method="GET") 
 
 
 def _active_skills_dir() -> Path:
-    """Return the skills directory for the request's active Hermes profile.
+    """Return the skills directory for the request's active Shamash profile.
 
     WebUI profile switches are cookie/thread-local scoped, so the agent
     module-level ``tools.skills_tool.SKILLS_DIR`` can still point at the server
@@ -1484,7 +1484,7 @@ def _active_profile_config_path() -> Path:
 
     Skills endpoints are profile-scoped UI actions: both the visible disabled
     toggle state and toggle writes must follow the cookie/thread-local active
-    Hermes home, not process-global HERMES_HOME or HERMES_CONFIG_PATH values
+    Shamash home, not process-global HERMES_HOME or HERMES_CONFIG_PATH values
     captured at server startup.
     """
     test_override_module = getattr(_get_config_path, "__module__", "")
@@ -2072,11 +2072,11 @@ def _run_gateway_lifecycle_command(action: str) -> subprocess.CompletedProcess:
 
     agent_dir = getattr(api_config, "_AGENT_DIR", None)
     if not agent_dir:
-        raise FileNotFoundError("Hermes agent checkout not found")
+        raise FileNotFoundError("Shamash engine checkout not found")
     agent_dir = Path(agent_dir).expanduser().resolve()
     main_py = agent_dir / "hermes_cli" / "main.py"
     if not main_py.exists():
-        raise FileNotFoundError("Hermes agent CLI entrypoint not found")
+        raise FileNotFoundError("Shamash engine CLI entrypoint not found")
 
     cmd = [str(getattr(api_config, "PYTHON_EXE", sys.executable)), str(main_py)]
     profile_name = ""
@@ -2745,7 +2745,7 @@ def _run_cron_tracked(
                 mark_job_run(job_id, _success, _error, delivery_error=delivery_error)
             except TypeError:
                 # Older/fake cron.jobs modules used by focused WebUI tests may
-                # not expose the newer delivery_error parameter. Real Hermes
+                # not expose the newer delivery_error parameter. Real Shamash
                 # scheduler builds do, so this is only a compatibility shim for
                 # legacy test doubles and deployments.
                 mark_job_run(job_id, _success, _error)
@@ -4212,7 +4212,7 @@ from api.system_health import build_system_health_payload
 #
 # Several WebUI consumers build their own AIAgent outside the streaming path
 # (POST /api/chat, manual compression, update summary, git commit message,
-# handoff summary). They resolve a model/provider, ask the Hermes runtime
+# handoff summary). They resolve a model/provider, ask the Shamash runtime
 # provider for a connection, then had to apply the named ``custom:<slug>``
 # record's authority by hand.
 #
@@ -10489,7 +10489,7 @@ def _custom_provider_allowlist_ids(_cp: dict) -> list[str]:
     list) would be collapsed to a single model.  Only an explicit
     ``models`` allowlist expresses "show exactly these models".
 
-    An auto-discovered catalog is NOT an allowlist: when Hermes
+    An auto-discovered catalog is NOT an allowlist: when Shamash
     persisted discovery results back into config (``models: {...}``
     plus ``models_discovered: true``), that mapping is a snapshot
     of what the gateway exposed at discovery time.  Gating on it
@@ -10503,7 +10503,7 @@ def _custom_provider_allowlist_ids(_cp: dict) -> list[str]:
     hand-pinned discovered catalog still filters.
 
     A dict-shaped ``models`` mapping that is NOT marked discovered is
-    *per-model metadata* written by the Hermes Agent setup flow
+    *per-model metadata* written by the Shamash engine setup flow
     (``hermes_cli/model_switch.py::_save_custom_provider`` and the
     setup wizard) — e.g. ``{chat-a: {context_length: 128000}}``.  It is
     not a catalog narrow: treating its keys as an allowlist would
@@ -10558,14 +10558,14 @@ def _custom_provider_allowlist_ids(_cp: dict) -> list[str]:
             _models = _parse_config_string_list(_models)
     if isinstance(_models, dict):
         # A dict-shaped ``models`` is per-model metadata written by
-        # the Hermes Agent setup flow, NOT a catalog narrow.  Only a
+        # the Shamash engine setup flow, NOT a catalog narrow.  Only a
         # ``discover_models: false`` opt-out treats the dict keys as a
         # pinned allowlist; otherwise return the empty allowlist so the
         # live probe returns the full catalog.
         if _provider_discover_allowed(_cp):
             return []
         for _mid in _models:
-            # Pre-fix Hermes wrote these sentinels inside the mapping;
+            # Pre-fix Shamash wrote these sentinels inside the mapping;
             # skip them like the Agent's ``_declared_model_ids``.
             if _mid in ("__explicit_model_allowlist__", "__discovered_model_catalog__"):
                 continue
@@ -11747,7 +11747,7 @@ def _state_db_session_source(sid: str) -> str:
 def _is_subagent_child_session_id(sid: str) -> bool:
     """Return True when ``sid`` is a delegated subagent child in state.db.
 
-    Delegated ``delegate_task`` children are recorded in Hermes state.db with
+    Delegated ``delegate_task`` children are recorded in Shamash state.db with
     ``source='subagent'`` and a ``parent_session_id``. They frequently have no
     WebUI sidecar (they ran server-side), so opening one from the sidebar must
     recover the transcript from state.db rather than 404 as a deleted WebUI
@@ -12329,7 +12329,7 @@ def _should_hide_stale_messaging_session(
 ) -> bool:
     """Hide stale Gateway-owned internal rows after an external chat moved on.
 
-    Hermes Gateway keeps the external conversation identity in sessions.json.
+    Shamash gateway keeps the external conversation identity in sessions.json.
     Compression/session-reset can leave old Agent state.db rows behind; those
     rows are implementation segments, not distinct conversations users chose.
     Only apply this aggressive hiding when Gateway is currently advertising an
@@ -14115,7 +14115,7 @@ def _is_api_server_sidecar_row(session: dict) -> bool:
 def _is_desktop_sidecar_row(session: dict) -> bool:
     """Return True for Desktop-origin sidecars that need orphan pruning.
 
-    A conversation created in Hermes Desktop gets a WebUI-owned sidecar the
+    A conversation created in Shamash Desktop gets a WebUI-owned sidecar the
     first time it is opened in the WebUI. If the user later deletes it from the
     Desktop app, the ``state.db`` row disappears but the sidecar stays, so the
     row lingers in the sidebar forever.
@@ -15436,7 +15436,7 @@ def _normalize_logs_tail(raw_tail) -> int:
 
 
 def _handle_logs(handler, parsed) -> bool:
-    """Return a bounded tail window for an active-profile Hermes log file."""
+    """Return a bounded tail window for an active-profile Shamash log file."""
     query = parse_qs(parsed.query)
     file_key = (query.get("file", ["agent"])[0] or "agent").strip().lower()
     filename = _LOG_FILE_WHITELIST.get(file_key)
@@ -15956,7 +15956,7 @@ def _build_llm_wiki_status() -> dict:
             "path_configured": path_configured,
             "path_source": path_source,
             "toggle_available": False,
-            "toggle_reason": "Hermes Agent exposes WIKI_PATH/wiki.path for location, but no stable on/off config flag is currently available.",
+            "toggle_reason": "Shamash engine exposes WIKI_PATH/wiki.path for location, but no stable on/off config flag is currently available.",
             "docs_url": _LLM_WIKI_DOCS_URL,
         }
         if not wiki_path.exists():
@@ -16489,7 +16489,7 @@ def _handle_insights(handler, parsed) -> bool:
             except Exception:
                 pass
 
-    # ── Also include CLI sessions from Hermes state.db ─────────────────────
+    # ── Also include CLI sessions from Shamash state.db ─────────────────────
     try:
         from api.models import _active_state_db_path
         db_path = _active_state_db_path()
@@ -17096,7 +17096,7 @@ def _deep_health_checks(stream_check: dict | None = None) -> tuple[dict, bool]:
 
     Plain /health intentionally stays tiny. /health?deep=1 is for supervisors
     and watchdogs that need to know whether the process can still touch the
-    shared stream map, sidebar/session path, project state, and Hermes state.db
+    shared stream map, sidebar/session path, project state, and Shamash state.db
     without hitting the RST-before-write failure mode from #1458.
 
     `stream_check` is the result from a prior `_streams_lock_health()` call;
@@ -17216,7 +17216,7 @@ _PLUGIN_VISIBILITY_HOOK_SET = set(_PLUGIN_VISIBILITY_HOOKS)
 
 
 def _get_plugin_manager_for_visibility():
-    """Return Hermes Agent's plugin manager for read-only WebUI visibility."""
+    """Return Shamash engine's plugin manager for read-only WebUI visibility."""
     from hermes_cli.plugins import get_plugin_manager
 
     return get_plugin_manager()
@@ -17263,7 +17263,7 @@ def _plugin_visibility_selected_provider(category: str) -> str:
 def _plugin_visibility_payload(manager=None) -> dict:
     """Build a sanitized plugin/hook visibility payload for Settings.
 
-    The Hermes Agent manager stores manifests and callback objects internally.
+    The Shamash engine manager stores manifests and callback objects internally.
     This endpoint intentionally exposes only safe, user-facing metadata and the
     four lifecycle hook names called out by the Settings visibility MVP. It
     never includes plugin source paths, callback names, callback reprs, or raw
@@ -17285,7 +17285,7 @@ def _plugin_visibility_payload(manager=None) -> dict:
 
     plugins = []
 
-    # Hermes Agent lifecycle-hook plugins
+    # Shamash engine lifecycle-hook plugins
     raw_plugins = getattr(manager, "_plugins", {}) or {}
     for key, loaded in sorted(raw_plugins.items(), key=lambda item: str(item[0])):
         manifest = getattr(loaded, "manifest", None)
@@ -17402,11 +17402,11 @@ _SHELL_ERROR_HTML = """<!doctype html>
 <head>
   <meta charset=\"utf-8\">
   <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">
-  <title>Hermes is restarting</title>
+  <title>Shamash is restarting</title>
 </head>
 <body style=\"margin:0;padding:2rem;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#111827;color:#e5e7eb;\">
   <main style=\"max-width:40rem;margin:10vh auto;line-height:1.5;\">
-    <h1 style=\"font-size:1.5rem;margin:0 0 0.75rem;\">Hermes is restarting…</h1>
+    <h1 style=\"font-size:1.5rem;margin:0 0 0.75rem;\">Shamash is restarting…</h1>
     <p style=\"margin:0;color:#cbd5e1;\">The WebUI shell could not load cleanly. Refresh in a moment if this page does not update automatically.</p>
   </main>
 </body>
@@ -17472,7 +17472,7 @@ def _handle_shutdown(handler) -> bool:
 
 
 def _handle_health_restart(handler) -> bool:
-    """Restart the Hermes messaging gateway service."""
+    """Restart the Shamash messaging gateway service."""
     # This endpoint never consumes its request body on any outcome, so close when
     # one was DECLARED -- and only then. Arming unconditionally closed the socket
     # on every call including the successful, body-less one the WebUI actually
@@ -18427,7 +18427,7 @@ def handle_get(handler, parsed) -> bool:
 
     if parsed.path == "/login":
         _settings = load_settings()
-        _bn = _html.escape(_settings.get("bot_name") or "Hermes")
+        _bn = _html.escape(_settings.get("bot_name") or "Shamash")
         # `settings.language` is None until the user explicitly picks a locale
         # (#7622). This page is server-rendered, so client-side browser
         # detection has not run yet — honour Accept-Language here too, or the
@@ -19322,8 +19322,8 @@ def handle_get(handler, parsed) -> bool:
                         "current_sha": "abc1234",
                         "latest_sha": "def5678",
                         "branch": "master",
-                        "repo_url": "https://github.com/nesquena/hermes-webui",
-                        "compare_url": "https://github.com/nesquena/hermes-webui/compare/abc1234...def5678",
+                        "repo_url": "https://github.com/yzar-rgb/shamash-screen",
+                        "compare_url": "https://github.com/yzar-rgb/shamash-screen/compare/abc1234...def5678",
                     },
                     "agent": {
                         "name": "agent",
@@ -21712,7 +21712,7 @@ def handle_post(handler, parsed) -> bool:
             except Exception:
                 logger.debug("Failed to close workspace terminal after workspace update")
             # Keep state.db's cwd in step with the new workspace so clients that
-            # group by cwd (Hermes Desktop) move the session with it. No-op when
+            # group by cwd (Shamash Desktop) move the session with it. No-op when
             # the session has no state.db row yet (never sent a message).
             # Background: SessionDB retries for ~20 s on a busy state.db and the
             # response must not wait for optional metadata.
@@ -22788,7 +22788,7 @@ def handle_post(handler, parsed) -> bool:
         )
 
         if "bot_name" in body:
-            body["bot_name"] = (str(body["bot_name"]) or "").strip() or "Hermes"
+            body["bot_name"] = (str(body["bot_name"]) or "").strip() or "Shamash"
 
         auth_enabled_before = is_auth_enabled()
         password_auth_enabled_before = auth_enabled_before and get_password_hash() is not None
@@ -26887,7 +26887,7 @@ def _handle_tts(handler, parsed):
     if engine == "elevenlabs":
         api_key = os.getenv("ELEVENLABS_API_KEY", "").strip()
         if not api_key:
-            # Fall back to reading from Hermes .env file
+            # Fall back to reading from Shamash .env file
             try:
                 from api.onboarding import _load_env_file
                 from api.profiles import get_active_hermes_home
@@ -26898,7 +26898,7 @@ def _handle_tts(handler, parsed):
             from api.helpers import bad as _bad
             return _bad(handler, "ELEVENLABS_API_KEY not configured", 503)
 
-        # Resolve voice_id from Hermes config.yaml → env fallback
+        # Resolve voice_id from Shamash config.yaml → env fallback
         voice_id = "pNInz6obpgDQGcFmaJgB"  # Adam (same default as hermes-agent config.yaml)
         model_id = "eleven_multilingual_v2"
         try:
@@ -27277,10 +27277,10 @@ def _media_deny_reason(target: Path) -> str | None:
     Model: the ACTIVE WORKSPACE is a legitimate-media carve-out — the user is
     entitled to their own workspace files (that is also how the workspace file
     browser reaches them), even when a workspace happens to live under a
-    Hermes root. The deny rules target Hermes's OWN internal state, which lives
+    Shamash root. The deny rules target Shamash's OWN internal state, which lives
     OUTSIDE any workspace. So: if the target is inside the active workspace, it
     is never denied here; otherwise we deny known secret/config basenames and
-    the internal state subdirectories across every Hermes root the allowlist
+    the internal state subdirectories across every Shamash root the allowlist
     accepts (active-profile HERMES_HOME, base ~/.hermes, the api.profiles
     default home, and STATE_DIR — which also defends sibling profiles).
     """
@@ -27332,7 +27332,7 @@ def _media_deny_reason(target: Path) -> str | None:
         if _r is not None and _r not in _hermes_roots:
             _hermes_roots.append(_r)
     # Enumerate named-profile roots (<root>/profiles/<name>) and treat each as a
-    # Hermes root in its own right, so a sibling/other profile's sensitive subdirs
+    # Shamash root in its own right, so a sibling/other profile's sensitive subdirs
     # + secret files are denied — WITHOUT denying the whole `profiles` container
     # (which would block a legit named-profile workspace at
     # <root>/profiles/<name>/workspace/). (Codex review #3234.)
@@ -27366,7 +27366,7 @@ def _media_deny_reason(target: Path) -> str | None:
         except (ValueError, OSError):
             return False
 
-    # State-subdir deny set: each DENY_SUBDIR directly under any Hermes root
+    # State-subdir deny set: each DENY_SUBDIR directly under any Shamash root
     # (which includes STATE_DIR — so STATE_DIR/sessions, STATE_DIR/memories,
     # etc. are covered). These ALWAYS apply — even to a file under the active
     # workspace — so a workspace pointed at (or overlapping) a state dir cannot
@@ -27403,10 +27403,10 @@ def _media_deny_reason(target: Path) -> str | None:
     # Active-workspace carve-out: a file inside a genuine PROJECT workspace is
     # the user's own content, so the secret/config FILENAME denies are relaxed
     # for it. The carve-out is DISABLED when the workspace is a broad/internal
-    # location ($HOME, a Hermes root itself, an ANCESTOR of a Hermes root, a
+    # location ($HOME, a Shamash root itself, an ANCESTOR of a Shamash root, a
     # */profiles dir, a named-profile root, or a state subdir) — honoring those
     # would re-open the disclosure. A workspace that is a proper DESCENDANT of a
-    # Hermes root (e.g. STATE_DIR/workspace) is still a legit project workspace
+    # Shamash root (e.g. STATE_DIR/workspace) is still a legit project workspace
     # and keeps the carve-out. The dir-based denies above are NOT relaxed.
     _active_workspace = None
     try:
@@ -27442,7 +27442,7 @@ def _media_deny_reason(target: Path) -> str | None:
     # Dir-based denies always fire (even inside the active workspace).
     if any(_within_ci(target, d) for d in _deny_dirs):
         return "denied state subdir"
-    # Filename-based denies fire for files under a Hermes root, UNLESS the file
+    # Filename-based denies fire for files under a Shamash root, UNLESS the file
     # is inside a genuine project workspace (carve-out).
     if not _in_active_workspace:
         _under_hermes_root = any(_within_ci(target, _root) for _root in _hermes_roots)
@@ -27611,8 +27611,8 @@ def _handle_media(handler, parsed):
         _SESSION_MEDIA_TOKEN_TYPES,
     )
 
-    # ── #3234: hard-deny Hermes's own state + secret/config files ────────────
-    # The allowlist above grants the whole Hermes home (and base ~/.hermes), so
+    # ── #3234: hard-deny Shamash's own state + secret/config files ────────────
+    # The allowlist above grants the whole Shamash home (and base ~/.hermes), so
     # an authenticated session rendering attacker-influenced agent output that
     # emits a file:// / MEDIA: link to a state/secret file could fetch it
     # through /api/media. This guard runs BEFORE the allow/serve decision so it
@@ -29288,7 +29288,7 @@ def _handle_memory_read(handler, parsed=None):
     # Respect memory_enabled and user_profile_enabled config flags (#6406)
     # Use get_config_snapshot() for per-profile isolation — get_config() returns
     # the process-global mutable _cfg_cache which races across profiles.
-    # The flags are nested under cfg["memory"] in Hermes Agent's schema.
+    # The flags are nested under cfg["memory"] in Shamash engine's schema.
     cfg = get_config_snapshot()
     mem = cfg.get("memory") if isinstance(cfg, dict) else None
     mem_cfg = mem if isinstance(mem, dict) else {}
@@ -32972,7 +32972,7 @@ def _normalize_chat_attachments(raw_attachments):
 
     Older clients send a list of filenames. Newer clients send upload result
     objects containing name/path/mime/size so image attachments can be supplied
-    to Hermes as native multimodal inputs for the current turn.
+    to Shamash as native multimodal inputs for the current turn.
     """
     normalized = []
     if not isinstance(raw_attachments, list):
@@ -33096,7 +33096,7 @@ def _handle_chat_sync(handler, body):
             _model, _provider, _base_url = resolve_model_provider(
                 model_with_provider_context(s.model, getattr(s, "model_provider", None))
             )
-            # Resolve API key via Hermes runtime provider (matches gateway behaviour)
+            # Resolve API key via Shamash runtime provider (matches gateway behaviour)
             _api_key = None
             _rt = None
             try:
@@ -33218,7 +33218,7 @@ def _handle_chat_sync(handler, body):
                     provider=_provider,
                     base_url=_base_url,
                     api_key=_api_key,
-                    # Identify browser-originated sessions as WebUI so Hermes Agent
+                    # Identify browser-originated sessions as WebUI so Shamash engine
                     # does not inject CLI-specific terminal/output guidance.
                     platform="webui",
                     quiet_mode=True,
@@ -34692,7 +34692,7 @@ def _handle_file_open_vscode(handler, body):
     If ``host_path_prefix`` and ``container_path_prefix`` are both set,
     paths that begin with ``container_path_prefix`` are translated to the
     host prefix before being handed to VS Code.  This lets users running
-    Hermes WebUI inside Docker still open files in their local editor.
+    Shamash inside Docker still open files in their local editor.
     """
     try:
         require(body, "session_id", "path")
@@ -34933,7 +34933,7 @@ def _scope_offered_by_entry(entry: dict | None, choice: str) -> str:
 
 @contextlib.contextmanager
 def _session_profile_grant_scope(sid: str):
-    """Yield True with the Agent's Hermes home bound to ``sid``'s own profile.
+    """Yield True with the Agent's Shamash home bound to ``sid``'s own profile.
 
     Yields False (save nothing) when that profile home or the context-local
     override can't be established. Agent-less mode yields True unscoped.
@@ -36477,7 +36477,7 @@ def _handle_session_compress(handler, body):
                 provider=resolved_provider,
                 base_url=resolved_base_url,
                 api_key=resolved_api_key,
-                # Identify browser-originated sessions as WebUI so Hermes Agent
+                # Identify browser-originated sessions as WebUI so Shamash engine
                 # does not inject CLI-specific terminal/output guidance.
                 platform="webui",
                 quiet_mode=True,
@@ -37011,7 +37011,7 @@ def _handle_handoff_summary(handler, body):
         return channel_label
 
     def _agent_text_completion(agent, system_prompt, user_text, max_tokens=700):
-        """Use the current Hermes Agent transport without mutating conversation history."""
+        """Use the current Shamash engine transport without mutating conversation history."""
         api_messages = [
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": user_text},
@@ -37559,7 +37559,7 @@ def _handle_memory_write(handler, body):
     # Respect memory_enabled and user_profile_enabled config flags (#6406)
     # Use get_config_snapshot() for per-profile isolation — get_config() returns
     # the process-global mutable _cfg_cache which races across profiles.
-    # The flags are nested under cfg["memory"] in Hermes Agent's schema.
+    # The flags are nested under cfg["memory"] in Shamash engine's schema.
     cfg = get_config_snapshot()
     mem = cfg.get("memory") if isinstance(cfg, dict) else None
     mem_cfg = mem if isinstance(mem, dict) else {}
@@ -38088,7 +38088,7 @@ def _mask_secrets(obj):
 
 
 def _parse_mcp_enabled(value) -> bool:
-    """Parse Hermes MCP ``enabled`` values without raising on bad config."""
+    """Parse Shamash MCP ``enabled`` values without raising on bad config."""
     if value is None:
         return True
     if isinstance(value, bool):
@@ -38108,7 +38108,7 @@ def _mcp_runtime_status_by_name(servers=None, view=None) -> dict[str, dict]:
     """Return already-known MCP runtime status without starting servers.
 
     ``tools.mcp_tool.get_mcp_status()`` only reads the existing MCP registry and
-    configuration; it does not probe or spawn MCP subprocesses. If Hermes Agent
+    configuration; it does not probe or spawn MCP subprocesses. If Shamash engine
     is unavailable, fall back to an empty map so the API remains safe.
 
     Call it inside ``mcp_runtime_scope()`` and pass its ``view``: the agent

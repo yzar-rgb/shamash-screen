@@ -1,5 +1,5 @@
 """
-Hermes Web UI -- SSE streaming engine and agent thread runner.
+Shamash -- SSE streaming engine and agent thread runner.
 Includes Sprint 10 cancel support via CANCEL_FLAGS.
 """
 import base64
@@ -1077,17 +1077,17 @@ def _resolve_model_alias_connection_bundle(
 def _resolve_model_alias_endpoint_runtime(alias_route: dict, *, target_model=None) -> dict:
     """Host-gated credential resolution for a URL-bearing alias with no declared key.
 
-    Delegates to Hermes Agent's own direct-alias policy
+    Delegates to Shamash engine's own direct-alias policy
     (``hermes_cli.model_switch._apply_direct_alias_endpoint``) so the local worker
     reads the same configured alias exactly as the Gateway and runner do: the
     lookup uses ``direct_alias_runtime_request`` (``requested="custom"``, which is
     host-gated) against the alias URL, so an authoritative host such as
     openrouter.ai or ollama.com resolves its own key and an unrelated host
-    resolves none. Only the credential is taken from Hermes; provider identity and
+    resolves none. Only the credential is taken from Shamash; provider identity and
     wire protocol are composed by :func:`merge_model_alias_runtime_bundle`.
 
     Returns ``{}`` (keyless) for an alias without an endpoint, with a declared
-    credential, or when the installed Hermes cannot answer: failing closed never
+    credential, or when the installed Shamash cannot answer: failing closed never
     sends a credential anywhere.
     """
     route = alias_route if isinstance(alias_route, dict) else {}
@@ -1100,7 +1100,7 @@ def _resolve_model_alias_endpoint_runtime(alias_route: dict, *, target_model=Non
         from api.oauth import resolve_runtime_provider_with_anthropic_env_lock
         from hermes_cli.model_switch import DirectAlias, _apply_direct_alias_endpoint
 
-        # No declared credential: the alias carries none, so Hermes takes its
+        # No declared credential: the alias carries none, so Shamash takes its
         # fresh host-gated resolution branch (there is no prior session key).
         alias = DirectAlias(
             model=str(route.get("model") or ""),
@@ -1344,7 +1344,7 @@ def _is_fallback_lifecycle_message(kind: str, message: str) -> bool:
 
 
 # Session turn-lease notices emitted by the Agent (agent/turn_facade_lease.py)
-# while another Hermes process (gateway, CLI, cron) holds this session's turn
+# while another Shamash process (gateway, CLI, cron) holds this session's turn
 # lease. Emitted via ``_emit_status`` (kind ``lifecycle``) while waiting and on
 # admission, and via ``_emit_warning`` (kind ``warn``) when the wait times out
 # and the message was not processed.
@@ -1370,7 +1370,7 @@ def _is_session_lease_wait_message(kind: str, message: str) -> bool:
 
 
 def _is_agent_compression_start_status(kind: str, message: str) -> bool:
-    """Return True only for real Hermes context-compression start notices.
+    """Return True only for real Shamash context-compression start notices.
 
     WebUI bridges matching lifecycle statuses into an SSE ``compressing`` event
     and paints the live "Compressing context" worklog divider. The previous
@@ -1569,9 +1569,9 @@ _CLARIFY_NO_RESPONSE_TEXT = (
 
 
 def _clarify_batch_reply(questions, ask_one, cancel_evt) -> dict:
-    """Answer a Hermes Agent clarify batch with the current callback contract.
+    """Answer a Shamash engine clarify batch with the current callback contract.
 
-    Newer Hermes Agent builds call ``clarify_callback(questions)`` with a list of
+    Newer Shamash engine builds call ``clarify_callback(questions)`` with a list of
     normalized ``{qid, question, choices, choices_offered, multi_select}``
     entries and expect ``{"answers": {qid: answer}, "outcome", "notice"?}``
     back (``tools/clarify_tool.py``). The WebUI card asks one question at a
@@ -1614,7 +1614,7 @@ _CANCEL_MARKER_PATTERNS = ('task cancelled', 'task canceled', 'response interrup
 
 _WEBUI_PROGRESS_PROMPT = """
 WebUI progress guidance:
-- Match the normal Hermes messaging style, but do not let long tool-running WebUI turns appear silent.
+- Match the normal Shamash messaging style, but do not let long tool-running WebUI turns appear silent.
 - For long multi-step work that uses tools, emit brief user-visible progress updates as normal assistant content, not only as hidden reasoning.
 - Before the first tool batch in a long task, say what you are about to inspect.
 - After each meaningful batch of tool calls, say what you just confirmed and what you will check next before continuing with more tools.
@@ -1920,7 +1920,7 @@ def _load_webui_prefill_context(
 ) -> dict:
     """Load configured WebUI session prefill messages.
 
-    Supports the same bounded JSON-file shape used by Hermes Agent.  WebUI also
+    Supports the same bounded JSON-file shape used by Shamash engine.  WebUI also
     supports its own explicitly opt-in script hook so admins can bridge Joplin,
     Obsidian, Notion, llm-wiki, or another local notes source into ephemeral
     turn context without baking any one note provider into the WebUI.
@@ -2111,7 +2111,7 @@ def _preferred_agent_display_name() -> str:
     except Exception:
         logger.debug("Failed to load bot_name for cancellation copy", exc_info=True)
         name = ''
-    return name or 'Hermes'
+    return name or 'Shamash'
 
 
 def _preferred_agent_display_name_for_session(session) -> str:
@@ -2159,7 +2159,7 @@ def _worker_cancel_event_payload(stream_id) -> dict:
 
 
 def _cancelled_turn_hint(agent_name: str | None = None, *, initiator: str = CANCEL_INITIATOR_USER) -> str:
-    name = str(agent_name or _preferred_agent_display_name()).strip() or 'Hermes'
+    name = str(agent_name or _preferred_agent_display_name()).strip() or 'Shamash'
     if _cancel_initiator_is_server(initiator):
         return (
             f'The WebUI server stopped this run before {name} finished; '
@@ -2399,7 +2399,7 @@ def _classify_provider_error(
         return {
             'label': 'No usable credentials',
             'type': 'credential_pool_empty',
-            'hint': 'The credential pool for this provider has no usable keys left (all entries exhausted or unconfigured). Add or refresh a key for this provider in your Hermes config / credential pool, or switch providers via `hermes model`.',
+            'hint': 'The credential pool for this provider has no usable keys left (all entries exhausted or unconfigured). Add or refresh a key for this provider in your Shamash config / credential pool, or switch providers via `hermes model`.',
         }
     if _is_quota:
         return {
@@ -2466,7 +2466,7 @@ _MAX_ITERATION_SUMMARY_REQUEST = (
 
 
 def _is_synthetic_max_iteration_summary_request(message) -> bool:
-    """Return True for Hermes Agent's internal max-iteration summary prompt."""
+    """Return True for Shamash engine's internal max-iteration summary prompt."""
     if not isinstance(message, dict) or message.get('role') != 'user':
         return False
     text = " ".join(_message_text(message.get('content', '')).split())
@@ -2485,7 +2485,7 @@ def _drop_synthetic_max_iteration_summary_requests(messages, *, enabled: bool = 
     ]
 
 
-# Structured markers the Hermes Agent stamps on synthetic scaffolding turns that
+# Structured markers the Shamash engine stamps on synthetic scaffolding turns that
 # drive its internal verify-before-finish loop. The agent appends BOTH a
 # synthetic assistant "premature done" answer AND a synthetic ``user`` nudge
 # (e.g. "[System: You edited code in this turn, but the workspace does not have
@@ -3369,7 +3369,7 @@ def _maybe_inject_max_iteration_summary_fallback(messages, result) -> list:
     When ``AIAgent`` exhausts its iteration budget, ``agent.handle_max_iterations``
     always returns a non-empty ``final_response`` — either the model-generated
     summary or a graceful fallback (e.g. ``"I reached the iteration limit and
-    couldn't generate a summary."``). Hermes Agent surfaces that string as the
+    couldn't generate a summary."``). Shamash engine surfaces that string as the
     final answer to the user; the WebUI, by contrast, reads only ``messages``,
     so an empty summary (common with reasoning-only responses) left the user
     with a bare ``tool_limit_reached`` error instead of any closure text.
@@ -4121,7 +4121,7 @@ def _set_streaming_hermes_home_override(profile_home: str):
         return _home_override_mod, _token, True
     except Exception:
         logger.debug(
-            "Failed to set streaming Hermes home override; continuing with os.environ mirror",
+            "Failed to set streaming Shamash home override; continuing with os.environ mirror",
             exc_info=True,
         )
         return None, None, False
@@ -4134,7 +4134,7 @@ def _reset_streaming_hermes_home_override(override_mod, override_token, override
     try:
         override_mod.reset_hermes_home_override(override_token)
     except Exception:
-        logger.debug("Failed to reset streaming Hermes home override", exc_info=True)
+        logger.debug("Failed to reset streaming Shamash home override", exc_info=True)
 
 
 # ── Per-turn session identity (xsession wakeup misroute root fix — Option 1) ─
@@ -4170,7 +4170,7 @@ def _set_turn_session_identity(session_id: str, workspace: str = ""):
         *workspace* is given. The WebUI runs the agent IN-PROCESS, so
         ``os.getcwd()`` is the server's launch directory, not the workspace the
         user selected. Anything resolving a default working directory from the
-        process therefore lands in the Hermes install tree: measured, every
+        process therefore lands in the Shamash install tree: measured, every
         conductor child spawned from a WebUI session recorded
         ``workdir=~/.hermes/hermes-agent`` while the selected workspace was
         ``~/workspace``, which also fed those children the install tree's own
@@ -4286,7 +4286,7 @@ def _stale_completion_max_age_seconds() -> float:
 
     Completions older than this are silently consumed (not requeued) so a
     notification that finally fires long after the user moved on cannot
-    contaminate an unrelated later turn. See nesquena/hermes-webui#4029.
+    contaminate an unrelated later turn. See yzar-rgb/shamash-screen#4029.
 
     Configurable via HERMES_WEBUI_STALE_COMPLETION_MAX_AGE_SECONDS. A value of
     0 (or negative) disables age-gating and restores the legacy drain-all
@@ -4446,7 +4446,7 @@ def _drain_webui_process_notifications(
             continue
         # Age-gate stale completions: a completion that fires long after the
         # user moved on must not be prepended to an unrelated later turn
-        # (nesquena/hermes-webui#4029). Drop (consume, do not requeue) any
+        # (yzar-rgb/shamash-screen#4029). Drop (consume, do not requeue) any
         # completion whose enqueue time is older than the configured cap.
         # Events without a 'completed_at' (older agent builds) are never
         # dropped here, preserving backward-compatible behavior.
@@ -4723,7 +4723,7 @@ def _build_native_multimodal_message(workspace_ctx: str, msg_text: str, attachme
     """Build native multimodal content parts for current-turn image uploads.
 
     WebUI uploads files into the active workspace. For image files, pass the
-    bytes to Hermes as OpenAI-style image_url data URLs so vision-capable main
+    bytes to Shamash as OpenAI-style image_url data URLs so vision-capable main
     models can consume them in the same request. Non-image files intentionally
     stay as text path attachments so the agent can inspect them with file tools.
 
@@ -6521,7 +6521,7 @@ def _title_prompt_language_rule(user_text: str, pinned_language: Optional[str] =
     """Return the language instruction used by every title prompt.
 
     Honours ``auxiliary.title_generation.language`` when the user has pinned a
-    title language -- Hermes Agent's own generator applies the same pin via
+    title language -- Shamash engine's own generator applies the same pin via
     ``_TITLE_PROMPT_PINNED_LANGUAGE``, so without this the setting only takes
     effect on native surfaces and WebUI titles drift independently.
 
@@ -6709,7 +6709,7 @@ def _get_aux_title_config() -> dict:
 def _aux_title_generation_enabled() -> bool:
     """Return whether automatic title generation is enabled (default: enabled).
 
-    Mirrors Hermes Agent's ``auxiliary.title_generation.enabled`` contract
+    Mirrors Shamash engine's ``auxiliary.title_generation.enabled`` contract
     byte-for-byte via its canonical ``is_truthy_value(value, default=True)``
     semantics (agent/title_generator.py -> utils.is_truthy_value):
 
@@ -8165,7 +8165,7 @@ def _unwrap_single_oob_frame(content: str) -> str | None:
 def _unwrap_steer_row_oob_marker(message: dict) -> None:
     """Extract inner steer text from a typed steer row in place (#7600).
 
-    The Hermes Agent emits mid-turn steers as standalone typed user rows
+    The Shamash engine emits mid-turn steers as standalone typed user rows
     (`role == 'user'`, `display_kind == 'steer'`). The control wrapper
     `[OUT-OF-BAND USER MESSAGE ...] ... [/OUT-OF-BAND USER MESSAGE]` is
     extracted to preserve only the user-authored instruction.
@@ -8366,7 +8366,7 @@ def _compact_image_parts_for_persistence(messages) -> int:
     The active model receives native image parts while a tool call is running. Once
     the turn has completed, retaining base64 data URLs in both the visible
     transcript and ``context_messages`` makes every JSON sidecar save/load and
-    session API response scale with the image bytes. Hermes Agent's durable
+    session API response scale with the image bytes. Shamash engine's durable
     session store applies the same text-only policy for completed multimodal
     tool results. Keep text parts and the surrounding tool-call chain intact so
     future turns retain the conversational record and can re-open the original
@@ -8378,7 +8378,7 @@ def _compact_image_parts_for_persistence(messages) -> int:
     """
     changed = 0
     for message in messages or ():
-        # Mirror Hermes Agent's durable-session policy: native *tool* results
+        # Mirror Shamash engine's durable-session policy: native *tool* results
         # are transient input for the current model call. User attachments are
         # a separate product contract and must remain intact here.
         if not isinstance(message, dict) or message.get('role') != 'tool':
@@ -12032,7 +12032,7 @@ def _merge_display_messages_after_agent_result(
 ):
     """Keep UI transcript durable while allowing model context to compact.
 
-    If Hermes Agent returns a normal append-only history, append that delta to
+    If Shamash engine returns a normal append-only history, append that delta to
     the UI transcript. If the model/context history was compacted and no longer
     has the prior context as a prefix, keep the previous UI transcript and append
     the current user turn onward. Synthetic compaction/reference markers remain
@@ -12043,7 +12043,7 @@ def _merge_display_messages_after_agent_result(
         if not _is_context_compression_marker(m)
         and not _is_compressed_context_tool_result_summary_message(m)
     ]
-    # Drop Hermes Agent internal verify-loop scaffolding (synthetic "premature
+    # Drop Shamash engine internal verify-loop scaffolding (synthetic "premature
     # done" answer + the "[System: ...verification evidence...]" nudge) before
     # it can become a visible user/assistant turn. The agent flags these with
     # structured markers (_verification_stop_synthetic / _pre_verify_synthetic)
@@ -14678,7 +14678,7 @@ def _run_agent_streaming(
     # MCP discovery moved to AFTER the per-profile HERMES_HOME mutation below
     # (was here at v0.51.30) — the previous placement always read the default
     # profile's mcp_servers because os.environ['HERMES_HOME'] hadn't been
-    # rewritten yet.  See https://github.com/nesquena/hermes-webui/issues/1968.
+    # rewritten yet.  See https://github.com/yzar-rgb/shamash-screen/issues/1968.
 
     agent = None
     _live_prompt_estimate_tokens = [0]
@@ -15125,7 +15125,7 @@ def _run_agent_streaming(
             return
         # Pass through rate-limit and fallback messages so the frontend can
         # show them as warnings via the existing messages.js 'warning' listener.
-        # Session turn-lease waits (another Hermes process owns this session)
+        # Session turn-lease waits (another Shamash process owns this session)
         # use the same channel so a delayed turn explains itself.
         if _is_session_lease_wait_message(_kind, _message):
             put('warning', {'type': 'session_lease_wait', 'message': _message})
@@ -15469,7 +15469,7 @@ def _run_agent_streaming(
             os.environ['HERMES_SESSION_CHAT_ID'] = str(session_id)
             if _profile_home:
                 os.environ['HERMES_HOME'] = _profile_home
-                # Prefer context-local Hermes-home overrides when available.
+                # Prefer context-local Shamash-home overrides when available.
                 # In that mode, tools.skills_tool._skills_dir() and
                 # tools.skill_manager_tool._skills_dir() can resolve the active
                 # profile from get_hermes_home() and keep per-thread isolation
@@ -15595,7 +15595,7 @@ def _run_agent_streaming(
             return response or _CLARIFY_NO_RESPONSE_TEXT
 
         def _clarify_callback(*args, **kwargs):
-            """Accept both Hermes Agent clarify callback contracts.
+            """Accept both Shamash engine clarify callback contracts.
 
             Current agents pass normalized questions either as the sole
             positional argument or through ``questions=`` beside legacy
@@ -15977,7 +15977,7 @@ def _run_agent_streaming(
 
                 args_snap = _tool_args_snapshot(args)
 
-                # Modern Hermes Agent builds can call both tool_progress_callback
+                # Modern Shamash engine builds can call both tool_progress_callback
                 # and the structured tool_start/tool_complete callbacks for the
                 # same tool. When structured callbacks are wired, suppress the
                 # legacy progress path so the structured path is the single owner
@@ -16068,7 +16068,7 @@ def _run_agent_streaming(
                     # the full snapshot (idempotent under SSE replay)
                     # and swallows internal errors so emission never
                     # breaks tool delivery. Prefer the structured
-                    # `result` kwarg from modern Hermes builds; fall
+                    # `result` kwarg from modern Shamash builds; fall
                     # back to the truncated `preview` only when the
                     # callback was invoked without one (older builds).
                     #
@@ -16276,7 +16276,7 @@ def _run_agent_streaming(
                 # An alias-declared endpoint owns its credential boundary. Never
                 # ask the active/provider resolver for its label's key (that key
                 # could then reach an unrelated endpoint); resolve host-gated
-                # against the alias URL exactly as Hermes Agent does instead.
+                # against the alias URL exactly as Shamash engine does instead.
                 _alias_has_endpoint = bool(
                     _alias_route is not None and _alias_route.get("base_url_explicit")
                 )
@@ -16401,7 +16401,7 @@ def _run_agent_streaming(
                 print(f"[webui] WARNING: failed to read per-session toolsets for {session_id}: {_ts_err}", flush=True)
 
             # Fallback model chain from profile config (e.g. for rate-limit or
-            # provider recovery). Match Hermes CLI/gateway semantics:
+            # provider recovery). Match Shamash command line/gateway semantics:
             # fallback_providers entries are tried first, then legacy
             # fallback_model entries are appended unless they duplicate an
             # earlier provider/model/base_url route.
@@ -16457,7 +16457,7 @@ def _run_agent_streaming(
             # this WebUI-created agents silently use AIAgent's constructor
             # default (90), so long browser-originated tasks hit the
             # "maximum number of tool-calling iterations" summary path even
-            # after the operator raises Hermes' global turn budget.
+            # after the operator raises Shamash' global turn budget.
             _max_iterations_cfg = None
             try:
                 _raw_max_iterations = None
@@ -16465,7 +16465,7 @@ def _run_agent_streaming(
                 if isinstance(_agent_cfg_for_iterations, dict):
                     _raw_max_iterations = _agent_cfg_for_iterations.get('max_turns')
                 if _raw_max_iterations is None and isinstance(_cfg, dict):
-                    # Back-compat for older Hermes config files that used a
+                    # Back-compat for older Shamash config files that used a
                     # root-level max_turns key.
                     _raw_max_iterations = _cfg.get('max_turns')
                 if _raw_max_iterations is not None:
@@ -16525,7 +16525,7 @@ def _run_agent_streaming(
                 provider=resolved_provider,
                 base_url=resolved_base_url,
                 api_key=resolved_api_key,
-                # Identify browser-originated sessions as WebUI so Hermes Agent
+                # Identify browser-originated sessions as WebUI so Shamash engine
                 # does not inject CLI-specific terminal/output guidance.
                 platform='webui',
                 quiet_mode=True,
@@ -18471,7 +18471,7 @@ def _run_agent_streaming(
                     # boundary drains know there is work.  Per CLI semantics, the
                     # actual memory extraction/commit happens only at session boundaries
                     # (new session creation, LRU eviction, shutdown drain) — NOT after
-                    # every completed turn.  This mirrors Hermes CLI where
+                    # every completed turn.  This mirrors Shamash command line where
                     # run_agent.py::_sync_external_memory_for_turn() records messages
                     # but only AIAgent.commit_memory_session()/shutdown_memory_provider()
                     # trigger extraction via provider on_session_end().  The mark is
@@ -18769,7 +18769,7 @@ def _run_agent_streaming(
             )
             # (reasoning trace already attached + saved above, before s.save())
             _settle_pending_steer()
-            # /goal parity: after a successful assistant turn, run the Hermes
+            # /goal parity: after a successful assistant turn, run the Shamash
             # GoalManager judge before terminal done/stream_end events. The
             # frontend surfaces the status line and queues continuation_prompt as
             # a normal next user message so /queue and user input keep priority.

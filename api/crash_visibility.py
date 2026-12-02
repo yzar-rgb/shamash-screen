@@ -1,4 +1,4 @@
-"""Crash-visibility hardening for the Hermes WebUI server (issue #4633).
+"""Crash-visibility hardening for the Shamash server (issue #4633).
 
 Background
 ----------
