@@ -207,3 +207,6 @@ html.sh-opts .composer-mobile-config-panel > #profileChipWrap .composer-profile-
 @media (min-width: 641px) and (max-width: 899px) {
   .empty-state.sh-has-home { justify-content: center; }
 }
+
+/* a chat opened from the Home is loading: the Home steps aside so "Loading conversation..." shows */
+html.sh-home-loading #shHome, html.sh-home-loading #shHomeLists { display: none !important; }
