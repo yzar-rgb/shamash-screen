@@ -386,6 +386,37 @@ def patch_update_labels():
     t = t.replace("(('webui', 'WebUI'), ('agent', 'Agent'))", "(('webui', 'Screen'), ('agent', 'Engine'))")
     p.write_text(t, encoding="utf-8")
 
+
+GATEWAY_WORDS = [  # the Scheduled jobs warning box, in plain words (no Docker / WebUI / env-var names)
+    ("In Shamash, scheduled jobs require the Shamash gateway daemon. If this is a single-container Docker install, "
+     "jobs can be created and run manually here, but scheduled ticks need a gateway container or `shamash gateway` "
+     "running outside the WebUI.",
+     "Scheduled jobs run on their own only while Shamash’s background helper (the gateway) is on, and it isn’t set up "
+     "here yet. You can still make jobs and run them by hand. To turn it on, type `shamash gateway start` in Terminal."),
+    ("The gateway is marked as configured, but its health metadata has gone stale. In Docker, scheduled jobs require "
+     "a live gateway daemon that refreshes runtime metadata while ticking cron.",
+     "Shamash’s background helper (the gateway) stopped checking in, so scheduled jobs may not run. "
+     "Restart it: type `shamash gateway restart` in Terminal."),
+    ("The gateway health endpoint is not reachable from WebUI. Verify the configured gateway URL env var "
+     "(`GATEWAY_HEALTH_URL`, `HERMES_GATEWAY_HEALTH_URL`, `HERMES_API_URL`, or `HERMES_WEBUI_GATEWAY_BASE_URL`) "
+     "points to a reachable gateway service and network path before relying on cron ticking.",
+     "The screen can’t reach Shamash’s background helper (the gateway), so scheduled jobs may not run. "
+     "Check that it’s running (`shamash gateway status` in Terminal) and that its address in the settings is right."),
+    ("In Shamash, scheduled jobs require the Shamash gateway daemon to be running. Start the gateway container or "
+     "`shamash gateway` before relying on offline scheduled runs.",
+     "Scheduled jobs run on their own only while Shamash’s background helper (the gateway) is on. "
+     "Start it: type `shamash gateway start` in Terminal."),
+]
+
+
+def patch_gateway_words():
+    p = ROOT / "static" / "panels.js"
+    t = p.read_text(encoding="utf-8")
+    for old, new in GATEWAY_WORDS:
+        t = t.replace(old, new)
+    t = t.replace("'Gateway not configured'", "'Background helper is off'")
+    p.write_text(t, encoding="utf-8")
+
 def main():
     if "--check" in sys.argv:
         left = leftovers()
@@ -402,6 +433,7 @@ def main():
     patch_i18n()
     patch_version_chips()
     patch_update_labels()
+    patch_gateway_words()
     write_words_module()
     patch_engine_text()
     patch_rare_words()
