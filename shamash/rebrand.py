@@ -178,8 +178,9 @@ def patch_version_chips():
     t = p.read_text(encoding="utf-8")
     t = t.replace("const desc=(plugin&&plugin.description)?esc(plugin.description):",
                   "const desc=(plugin&&plugin.description)?esc(String(plugin.description).replace(/\\bHermes( Agent)?\\b/g,'Shamash').replace(/\\bhermes (auth|tools|gateway|model|setup)\\b/g,'shamash $1')):", 1)
-    t = t.replace("`WebUI: ${chanVer} · Experimental`", "`Screen: ${chanVer} · Experimental`")
-    t = t.replace("`WebUI: ${chanVer}`", "`Screen: ${chanVer}`")
+    short = "${String(chanVer).replace(/^upstream-[0-9a-f]+-\\d+-g/, '').replace(/-dirty.*$/, '')}"
+    t = t.replace("`WebUI: ${chanVer} · Experimental`", "`Screen: " + short + " · Experimental`")
+    t = t.replace("`WebUI: ${chanVer}`", "`Screen: " + short + "`")
     t = t.replace("`Agent: ${agentVersion}`", "`Engine: ${agentVersion}`")
     p.write_text(t, encoding="utf-8")
 
@@ -453,6 +454,42 @@ def patch_en_words():
             t = t.replace(old, new, 1)
     p.write_text(t, encoding="utf-8")
 
+
+EN_PHRASES = [  # small phrases, only inside the English block of the word list
+    ("send the original audio file to the agent instead", "send the original audio file to Shamash instead"),
+    ("The agent can then transcribe it", "Shamash can then transcribe it"),
+    ("send a message while the agent is running.", "send a message while Shamash is working."),
+    ("Only active when non-WebUI sessions are enabled.", "Only active when chats from outside the screen are shown."),
+    ("Similar to OpenWebUI; off by default", "Off by default"),
+    (" before the WebUI is reachable again.", " before the screen is reachable again."),
+    ("; the WebUI does not start or probe servers.", "; the screen does not start or check servers."),
+    ("Extensions run in the WebUI browser origin", "Extensions run inside the screen\u2019s page"),
+    ("Reload WebUI to apply", "Reload the page to apply"),
+]
+
+
+def patch_en_phrases():
+    import re as _re
+    p = ROOT / "static" / "i18n.js"
+    t = p.read_text(encoding="utf-8")
+    start = t.index("\n  en: {")
+    m = _re.search(r"\n  '?[a-z]{2}(-[A-Za-z]+)?'?: \{", t[start + 5:])
+    end = start + 5 + m.start() if m else len(t)
+    block = t[start:end]
+    for old, new in EN_PHRASES:
+        block = block.replace(old, new)
+    block = _re.sub(r"(?<![A-Za-z])WebUI\b", "Shamash", block)   # any other English "WebUI" (not OpenWebUI, not HERMES_WEBUI)
+    t = t[:start] + block + t[end:]
+    p.write_text(t, encoding="utf-8")
+    p = ROOT / "static" / "panels.js"   # the extension on/off notice
+    t = p.read_text(encoding="utf-8")
+    t = t.replace("Reload WebUI to apply changes.", "Reload the page to apply changes.")
+    p.write_text(t, encoding="utf-8")
+    p = ROOT / "static" / "index.html"
+    t = p.read_text(encoding="utf-8")
+    t = t.replace("Extensions run in the WebUI browser origin", "Extensions run inside the screen\u2019s page")
+    p.write_text(t, encoding="utf-8")
+
 def main():
     if "--check" in sys.argv:
         left = leftovers()
@@ -471,6 +508,7 @@ def main():
     patch_update_labels()
     patch_gateway_words()
     patch_en_words()
+    patch_en_phrases()
     write_words_module()
     patch_engine_text()
     patch_rare_words()

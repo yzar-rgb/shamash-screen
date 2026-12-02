@@ -279,6 +279,11 @@
   }
 
   function render() {
+    var m = $('messages'), keep = m ? m.scrollTop : 0;
+    renderInner();
+    if (m && keep && homeOn() && m.scrollTop !== keep) m.scrollTop = keep;
+  }
+  function renderInner() {
     var es = $('emptyState');
     if (!es) return;
     if (!home || !es.contains(home)) {
@@ -418,18 +423,43 @@
       setTimeout(function () { if (homeOn() && userScrolledAt < since) toTop(); }, ms);
     });
   }
-  ['wheel', 'touchmove', 'keydown'].forEach(function (ev) {
+  // The person's own scrolling on the Home: touches, wheel, clicks inside the message area, or scroll keys.
+  ['wheel', 'touchstart', 'touchmove', 'pointerdown', 'keydown'].forEach(function (ev) {
     document.addEventListener(ev, function (e) {
-      if (ev === 'keydown' && !/^(PageUp|PageDown|ArrowUp|ArrowDown|Home|End| )$/.test(e.key || '')) return;
+      if (ev === 'keydown') {
+        if (!/^(PageUp|PageDown|ArrowUp|ArrowDown|Home|End| )$/.test(e.key || '')) return;
+        var a = document.activeElement;
+        if (a && (a.tagName === 'TEXTAREA' || a.tagName === 'INPUT' || a.isContentEditable)) return;
+      } else {
+        var m = $('messages');
+        if (!m || !e.target || !m.contains(e.target)) return;
+      }
       userScrolledAt = Date.now();
     }, { passive: true, capture: true });
   });
+  // While the Home shows, a scroll the person didn't start (the screen's own "go to the newest message"
+  // timers) is undone at once, so the greeting never jumps away. Their own scrolling (and its momentum) is left alone.
+  function watchScroll() {
+    var m = $('messages');
+    if (!m || m._shHomeScroll) return;
+    m._shHomeScroll = true;
+    m.addEventListener('scroll', function () {
+      if (!homeOn() || !m.scrollTop) return;
+      if (Date.now() - userScrolledAt < 3000) return;
+      m.scrollTop = 0;
+    }, { passive: true });
+  }
   // A chat restored empty after a reload can leave the "Loading conversation..." line on the Home.
+  var loadingSeen = null, loadingSeenAt = 0;
   function clearStaleLoading() {
     var mi = $('msgInner');
     var noSession = true;
     try { noSession = !(typeof S !== 'undefined' && S && S.session); } catch (_) {}
-    if (mi && noSession && mi.children.length <= 1 && /Loading conversation/i.test(mi.textContent || '')) mi.innerHTML = '';
+    var line = mi && mi.children.length <= 1 && /Loading conversation/i.test(mi.textContent || '') ? mi.firstChild : null;
+    if (!line || !noSession || !homeOn()) { loadingSeen = null; return; }
+    // a real chat loading shows this line for a moment: only a line still there 2.5 s later is a leftover
+    if (line !== loadingSeen) { loadingSeen = line; loadingSeenAt = Date.now(); setTimeout(clearStaleLoading, 2600); return; }
+    if (Date.now() - loadingSeenAt >= 2500) { mi.innerHTML = ''; loadingSeen = null; }
   }
   document.addEventListener('shamash:home', settleTop);
   // (the screen can write that line after the Home is already showing, so watch for it)
@@ -447,7 +477,7 @@
     var on = !!(es && es.style.display !== 'none' && !es.classList.contains('no-welcome'));
     var was = document.documentElement.classList.contains('sh-home-on');
     document.documentElement.classList.toggle('sh-home-on', on);
-    if (on && !was) { expanded = {}; render(); load(false); guardSettle(); toTop(); settleTop(); }
+    if (on && !was) { expanded = {}; render(); load(false); guardSettle(); watchScroll(); toTop(); settleTop(); }
     if (on) { clearStaleLoading(); watchStaleLoading(); }
     fitMenus();
   }

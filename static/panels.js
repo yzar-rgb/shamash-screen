@@ -10255,8 +10255,8 @@ async function loadSettingsPanel(){
       // Only annotate the channel when on experimental — stable is the implicit
       // default and needs no extra chrome.
       webuiBadge.textContent = chan==='experimental'
-        ? `Screen: ${chanVer} · Experimental`
-        : `Screen: ${chanVer}`;
+        ? `Screen: ${String(chanVer).replace(/^upstream-[0-9a-f]+-\d+-g/, '').replace(/-dirty.*$/, '')} · Experimental`
+        : `Screen: ${String(chanVer).replace(/^upstream-[0-9a-f]+-\d+-g/, '').replace(/-dirty.*$/, '')}`;
     }
     const agentBadge = $('settings-agent-version-badge');
     if(agentBadge){
@@ -11647,7 +11647,7 @@ async function handleExtensionToggle(btn){
   btn.textContent=enabled?'Enabling…':'Disabling…';
   try{
     const data=await api('/api/extensions/toggle',{method:'POST',body:JSON.stringify({id,enabled})});
-    showToast(enabled?'Extension enabled. Reload WebUI to apply changes.':'Extension disabled. Reload WebUI to apply changes.');
+    showToast(enabled?'Extension enabled. Reload the page to apply changes.':'Extension disabled. Reload the page to apply changes.');
     _renderExtensionsPanel(data,++_extensionsSidecarMonitorSeq);
   }catch(e){
     btn.disabled=false;

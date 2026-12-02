@@ -588,6 +588,7 @@
   ];
   var SKIP = { SCRIPT: 1, STYLE: 1, TEXTAREA: 1, INPUT: 1, SELECT: 1, OPTION: 1 };
   function cleanText(s) {
+    if (/WebUI/.test(s)) s = s.replace(/(^|[^A-Za-z])WebUI\b/g, '$1Shamash');   // add-on texts from the original project
     if (!/hermes/i.test(s)) return s;
     // a web address shown as text: show plain words instead of a mangled address (the link itself is unchanged)
     if (/^\s*https?:\/\/\S*hermes\S*\s*$/i.test(s)) return 'engine docs ↗';
@@ -598,7 +599,7 @@
     if (!root) return;
     var w = D.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
     var n, list = [];
-    while ((n = w.nextNode())) if (/hermes/i.test(n.nodeValue)) list.push(n);
+    while ((n = w.nextNode())) if (/hermes|WebUI/i.test(n.nodeValue)) list.push(n);
     list.forEach(function (t) {
       var p = t.parentElement;
       if (!p || SKIP[p.tagName] || p.isContentEditable) return;
@@ -609,7 +610,7 @@
     qa('[title],[aria-label],[data-tooltip],[placeholder]', root).forEach(function (e) {
       ['title', 'aria-label', 'data-tooltip', 'placeholder'].forEach(function (a) {
         var v = e.getAttribute(a);
-        if (v && /hermes/i.test(v)) e.setAttribute(a, cleanText(v));
+        if (v && /hermes|WebUI/i.test(v)) e.setAttribute(a, cleanText(v));
       });
     });
   }
