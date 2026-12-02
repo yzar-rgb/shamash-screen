@@ -2376,12 +2376,12 @@ def _classify_provider_error(
         )
     )
     _is_not_found = (
-        # model_not_found hints mention Settings / `hermes model` below.
+        # model_not_found hints mention Settings / `shamash model` below.
         '404' in err_str
         or 'not found' in _err_lower
         or 'does not exist' in _err_lower
         or 'model not found' in _err_lower
-        or 'model_not_found' in _err_lower  # hint below points to Settings / `hermes model`
+        or 'model_not_found' in _err_lower  # hint below points to Settings / `shamash model`
         or 'invalid model' in _err_lower
         or 'does not match any known model' in _err_lower
         or 'unknown model' in _err_lower
@@ -2399,13 +2399,13 @@ def _classify_provider_error(
         return {
             'label': 'No usable credentials',
             'type': 'credential_pool_empty',
-            'hint': 'The credential pool for this provider has no usable keys left (all entries exhausted or unconfigured). Add or refresh a key for this provider in your Shamash config / credential pool, or switch providers via `hermes model`.',
+            'hint': 'The credential pool for this provider has no usable keys left (all entries exhausted or unconfigured). Add or refresh a key for this provider in your Shamash config / credential pool, or switch providers via `shamash model`.',
         }
     if _is_quota:
         return {
             'label': 'Out of credits',
             'type': 'quota_exhausted',
-            'hint': 'Your provider account is out of credits or usage. Top up, wait for the plan window to reset, or switch providers via `hermes model`.',
+            'hint': 'Your provider account is out of credits or usage. Top up, wait for the plan window to reset, or switch providers via `shamash model`.',
         }
     if _is_rate_limit:
         return {
@@ -2417,13 +2417,13 @@ def _classify_provider_error(
         return {
             'label': 'Authentication failed',
             'type': 'auth_mismatch',
-            'hint': 'The selected model may not be supported by your configured provider or your API key is invalid. Run `hermes model` in your terminal to update credentials, then restart the WebUI.',
+            'hint': 'The selected model may not be supported by your configured provider or your API key is invalid. Run `shamash model` in your terminal to update credentials, then restart the WebUI.',
         }
     if _is_not_found:
         return {
             'label': 'Model not found',
             'type': 'model_not_found',
-            'hint': 'The selected model was not found by the provider. Check the model ID in Settings or run `hermes model` to verify it exists for your provider.',
+            'hint': 'The selected model was not found by the provider. Check the model ID in Settings or run `shamash model` to verify it exists for your provider.',
         }
     if _is_compression_exhausted:
         return {
@@ -2437,7 +2437,7 @@ def _classify_provider_error(
             # Preserve the existing no_response event type (#373) while making
             # the catch-all silent-failure message more specific for #1765.
             'type': 'no_response',
-            'hint': 'The provider returned no content and no error. This often means a usage/rate limit was hit silently. Check provider status, switch providers via `hermes model`, or try again in a moment.',
+            'hint': 'The provider returned no content and no error. This often means a usage/rate limit was hit silently. Check provider status, switch providers via `shamash model`, or try again in a moment.',
         }
     return {'label': 'Error', 'type': 'error', 'hint': ''}
 
@@ -14185,7 +14185,7 @@ def _attempt_credential_self_heal(
 
     Steps:
     1. Re-read ``~/.hermes/auth.json`` to pick up fresh credentials that
-       may have been written by a concurrent ``hermes model`` CLI invocation.
+       may have been written by a concurrent ``shamash model`` CLI invocation.
     2. Evict the session's cached agent so it is rebuilt with fresh keys.
     3. Evict the provider's credential-pool cache entry.
     4. Re-resolve the runtime provider.
@@ -17801,7 +17801,7 @@ def _run_agent_streaming(
                                 _err_type = 'auth_mismatch'
                                 _err_hint = (
                                     'The selected model may not be supported by your configured provider or '
-                                    'your API key is invalid. Run `hermes model` in your terminal to '
+                                    'your API key is invalid. Run `shamash model` in your terminal to '
                                     'update credentials, then restart the WebUI.'
                                 )
                     elif _is_auth:
@@ -17809,7 +17809,7 @@ def _run_agent_streaming(
                         _err_type = 'auth_mismatch'
                         _err_hint = (
                             'The selected model may not be supported by your configured provider or '
-                            'your API key is invalid. Run `hermes model` in your terminal to '
+                            'your API key is invalid. Run `shamash model` in your terminal to '
                             'update credentials, then restart the WebUI.'
                         )
                     elif _tool_limit_reached:
@@ -19020,7 +19020,7 @@ def _run_agent_streaming(
         # because every unroutable route shares one type and differs only here.
         _exc_route_reason = None
 
-        # The user hint still points to Settings / `hermes model` from _classify_provider_error().
+        # The user hint still points to Settings / `shamash model` from _classify_provider_error().
         if _exc_is_provider_unroutable:
             # Checked FIRST so the terminal route verdict can never be flattened
             # into the generic 'Error' tail of this chain: its hint names the
@@ -19370,7 +19370,7 @@ def _run_agent_streaming(
                 _exc_label, _exc_type, _exc_hint = (
                     'Authentication error', 'auth_mismatch',
                     'The selected model may not be supported by your configured provider. '
-                    'Run `hermes model` in your terminal to switch providers, then restart the WebUI.',
+                    'Run `shamash model` in your terminal to switch providers, then restart the WebUI.',
                 )
         elif _exc_is_not_found:
             _exc_label, _exc_type, _exc_hint = (

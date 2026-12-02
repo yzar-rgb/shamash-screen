@@ -53,7 +53,20 @@ URLS = [
 ]
 
 
-def rebrand_text(text: str) -> str:
+CMDS = r"(model|auth|tools|setup|update|login|config|gateway|doctor|plugins|computer-use|dashboard|skills|profile|cron|mcp)"
+UI_ONLY = [  # lowercase words, only in the browser files (the server also runs some of these commands)
+    (r"official hermes dashboard", "official Shamash dashboard"),
+    (r"so hermes /insights includes", "so /insights includes"),
+    (r"\bhermes " + CMDS + r"\b", r"shamash \1"),
+]
+MSG_CMDS = [  # server messages: only quoted commands, never the ones it runs
+    (r"([`'])hermes " + CMDS + r"\b", r"\1shamash \2"),
+]
+
+
+def rebrand_text(text: str, ui: bool = False) -> str:
+    for pat, rep in (UI_ONLY if ui else MSG_CMDS):
+        text = re.sub(pat, rep, text)
     for pat, rep in PHRASES:
         text = re.sub(pat, rep, text)
     for a, b in URLS:
@@ -151,6 +164,8 @@ def patch_i18n():
 def patch_version_chips():
     p = ROOT / "static" / "panels.js"
     t = p.read_text(encoding="utf-8")
+    t = t.replace("const desc=(plugin&&plugin.description)?esc(plugin.description):",
+                  "const desc=(plugin&&plugin.description)?esc(String(plugin.description).replace(/\\bHermes( Agent)?\\b/g,'Shamash').replace(/\\bhermes (auth|tools|gateway|model|setup)\\b/g,'shamash $1')):", 1)
     t = t.replace("`WebUI: ${chanVer} · Experimental`", "`Screen: ${chanVer} · Experimental`")
     t = t.replace("`WebUI: ${chanVer}`", "`Screen: ${chanVer}`")
     t = t.replace("`Agent: ${agentVersion}`", "`Engine: ${agentVersion}`")
@@ -165,7 +180,7 @@ def main():
     for f in TARGETS:
         if f.exists():
             old = f.read_text(encoding="utf-8")
-            new = rebrand_text(old)
+            new = rebrand_text(old, ui=f.parent.name == "static")
             if new != old:
                 f.write_text(new, encoding="utf-8")
     copy_look()

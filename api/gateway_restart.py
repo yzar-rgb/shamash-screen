@@ -97,7 +97,7 @@ def restart_active_profile_gateway(
     background_wait_seconds: float = 240.0,
     expected_impact: dict | None = None,
 ) -> dict:
-    """Run a non-blocking ``hermes gateway restart`` for the active profile.
+    """Run a non-blocking ``shamash gateway restart`` for the active profile.
 
     Returns a short status dict with these values:
     - completed: command finished quickly and succeeded.

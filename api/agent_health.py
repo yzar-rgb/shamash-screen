@@ -523,7 +523,7 @@ def _remote_gateway_base_url() -> str | None:
 # The status path above can monitor a Gateway WebUI does not run (an explicit
 # remote health URL), while every lifecycle entrypoint (Settings Start/Stop/
 # Restart, the health-banner restart, the Agent-update restart) drives the LOCAL
-# ``hermes gateway`` CLI for the active profile. Pairing the two let WebUI offer
+# ``shamash gateway`` CLI for the active profile. Pairing the two let WebUI offer
 # to start a local Gateway next to a healthy remote one, or "restart" a remote
 # Gateway by restarting an unrelated local process. This is the one
 # server-owned answer to "does the local CLI control the Gateway WebUI is
@@ -699,7 +699,7 @@ _DEFAULT_GATEWAY_START_COMMAND = "hermes gateway start"
 
 
 def _gateway_start_command(profile: str | None = None) -> str:
-    """The ``hermes gateway start`` command line for the capability's profile.
+    """The ``shamash gateway start`` command line for the capability's profile.
 
     Mirrors the profile rule of ``routes._run_gateway_lifecycle_command`` (the
     Settings Start button): the explicit ``profile`` if given, else the active
@@ -727,7 +727,7 @@ def gateway_lifecycle_capability(profile: str | None = None) -> dict[str, Any]:
     ``local_gateway_unproven``, see below):
 
     * No remote Gateway URL configured: status comes from this host's
-      active-profile Gateway files, which is exactly what ``hermes gateway
+      active-profile Gateway files, which is exactly what ``shamash gateway
       start|stop|restart`` targets -> managed (``local_gateway``).
     * A remote URL on a loopback host, for which this profile home's local
       Gateway has been PROVEN: a confirmed running Gateway process for the
@@ -743,7 +743,7 @@ def gateway_lifecycle_capability(profile: str | None = None) -> dict[str, Any]:
       Gateway of this machine apart from one that runs elsewhere; every
       lifecycle entrypoint still refuses it. This result alone also carries
       ``start_command``: the exact one-time CLI start for the target profile
-      (``hermes gateway start``, or ``hermes --profile <name> gateway start``
+      (``shamash gateway start``, or ``hermes --profile <name> gateway start``
       for a named profile, like the Settings Start button runs).
     * Anything else with a remote URL -> not managed (``external_gateway``).
 

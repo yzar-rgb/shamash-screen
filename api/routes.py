@@ -1529,7 +1529,7 @@ def _get_disabled_skill_names_for_profile() -> set:
 def _parse_config_string_list(value) -> list:
     """Decode a config value that may hold a JSON-array string into a list.
 
-    ``hermes config set`` (and JSON-mode editor saves) store lists as quoted
+    ``shamash config set`` (and JSON-mode editor saves) store lists as quoted
     JSON strings (``'[\"a\",\"b\"]'`` or the Python-literal ``\"['a']\"``), so a
     disabled list read from ``config.yaml`` can arrive as a single string
     instead of a YAML list. Treating it as one literal name makes the Skills
@@ -2057,7 +2057,7 @@ _GATEWAY_LIFECYCLE_TIMEOUT_SECONDS = 60
 # Server-side single-flight guard for gateway lifecycle actions. The client
 # disables its button while a request is in flight, but a scripted authed
 # client could still fire overlapping start/stop/restart calls, spawning
-# concurrent `hermes gateway` subprocesses. Serialize them here (mirrors the
+# concurrent `shamash gateway` subprocesses. Serialize them here (mirrors the
 # self-update _apply_lock pattern): a non-blocking acquire returns 409 on
 # contention rather than launching a second overlapping subprocess.
 _GATEWAY_ACTION_LOCK = threading.Lock()
@@ -2104,12 +2104,12 @@ def _run_gateway_lifecycle_command(action: str) -> subprocess.CompletedProcess:
 def _handle_gateway_lifecycle(handler, action: str, body: dict):
     del body  # Reserved for future per-gateway naming without changing the route contract.
     # Reject overlapping lifecycle actions instead of spawning concurrent
-    # `hermes gateway` subprocesses (a non-blocking acquire — the action holds
+    # `shamash gateway` subprocesses (a non-blocking acquire — the action holds
     # the lock for at most _GATEWAY_LIFECYCLE_TIMEOUT_SECONDS).
     if action not in {"start", "stop", "restart"}:
         return bad(handler, "unsupported gateway action", 400)
     # Ownership policy before the lock and before any subprocess (#8391): the
-    # local `hermes gateway` CLI must not act on a Gateway WebUI only monitors.
+    # local `shamash gateway` CLI must not act on a Gateway WebUI only monitors.
     capability = gateway_lifecycle_capability()
     if not capability.get("managed"):
         return j(
@@ -2188,7 +2188,7 @@ def _handle_gateway_lifecycle(handler, action: str, body: dict):
         {
             "ok": True,
             "action": action,
-            # Do NOT return captured stdout/stderr — the `hermes gateway` CLI
+            # Do NOT return captured stdout/stderr — the `shamash gateway` CLI
             # prints service/PID/status details the browser shouldn't receive
             # (mirrors the failure path, which already suppresses them). The
             # frontend localizes its own success copy; the refreshed status
@@ -10514,7 +10514,7 @@ def _custom_provider_allowlist_ids(_cp: dict) -> list[str]:
     shapes remain plain allowlists.
 
     The plural value is decoded through ``_parse_config_string_list()``
-    because ``hermes config set`` / JSON-mode editor saves persist
+    because ``shamash config set`` / JSON-mode editor saves persist
     lists as quoted JSON-array strings (``'["chat-a","chat-b"]'``) or
     Python literals (``"['chat-a']"``).  Handling only ``dict``/``list``
     made a serialized allowlist fall through to ``[]``, which the
@@ -10531,7 +10531,7 @@ def _custom_provider_allowlist_ids(_cp: dict) -> list[str]:
         return []
     _ids = []
     _models = _cp.get("models")
-    # Serialized shapes only: ``hermes config set`` / JSON-mode
+    # Serialized shapes only: ``shamash config set`` / JSON-mode
     # editor saves persist lists as quoted JSON-array strings
     # (``'["chat-a","chat-b"]'``) or Python literals
     # (``"['chat-a']"``).  Decode the array itself (JSON first, then a

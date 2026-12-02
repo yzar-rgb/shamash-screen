@@ -1010,12 +1010,12 @@ function _cronGatewayNoticeHtml(status) {
         ? 'Gateway endpoint not reachable'
         : 'Gateway not running';
   const body = notConfigured
-    ? 'In Shamash, scheduled jobs require the Shamash gateway daemon. If this is a single-container Docker install, jobs can be created and run manually here, but scheduled ticks need a gateway container or `hermes gateway` running outside the WebUI.'
+    ? 'In Shamash, scheduled jobs require the Shamash gateway daemon. If this is a single-container Docker install, jobs can be created and run manually here, but scheduled ticks need a gateway container or `shamash gateway` running outside the WebUI.'
     : isStaleMetadata
       ? 'The gateway is marked as configured, but its health metadata has gone stale. In Docker, scheduled jobs require a live gateway daemon that refreshes runtime metadata while ticking cron.'
       : isRemoteUnreachable
         ? 'The gateway health endpoint is not reachable from WebUI. Verify the configured gateway URL env var (`GATEWAY_HEALTH_URL`, `HERMES_GATEWAY_HEALTH_URL`, `HERMES_API_URL`, or `HERMES_WEBUI_GATEWAY_BASE_URL`) points to a reachable gateway service and network path before relying on cron ticking.'
-        : 'In Shamash, scheduled jobs require the Shamash gateway daemon to be running. Start the gateway container or `hermes gateway` before relying on offline scheduled runs.';
+        : 'In Shamash, scheduled jobs require the Shamash gateway daemon to be running. Start the gateway container or `shamash gateway` before relying on offline scheduled runs.';
   const docsHref = 'https://github.com/yzar-rgb/shamash-screen/blob/master/docs/docker.md#scheduled-jobs-and-the-gateway-daemon';
   const helpLink = notConfigured || isRemoteUnreachable || isStaleMetadata
     ? `<p><a href="${docsHref}" target="_blank" rel="noopener">How to enable scheduled jobs in Docker ↗</a></p>`
@@ -10517,7 +10517,7 @@ async function loadSettingsPanel(){
       _settingsHermesDefaultModelOnOpen=(models&&models.default_model)||'';
       _settingsHermesDefaultModelProviderOnOpen=(models&&models.active_provider)||null;
       // Use the smart matcher so a saved bare form like "anthropic/claude-opus-4.6"
-      // (what the CLI's `hermes model` command writes) still selects the matching
+      // (what the CLI's `shamash model` command writes) still selects the matching
       // `@nous:anthropic/claude-opus-4.6` option on a Nous setup. Without this, the
       // picker renders blank for any user whose default was persisted without the
       // @-prefix — CLI-first users, legacy installs, etc.
@@ -12203,7 +12203,7 @@ function _buildPluginCard(plugin){
     ? hooks.map(h=>`<span class="plugin-hook-badge">${esc(h)}</span>`).join('')
     : '<span class="plugin-hook-empty">'+t(isProvider?'plugins_provider_no_hooks':'plugins_no_hooks')+'</span>';
   const version=(plugin&&plugin.version)?' · v'+esc(plugin.version):'';
-  const desc=(plugin&&plugin.description)?esc(plugin.description):t('plugins_no_description');
+  const desc=(plugin&&plugin.description)?esc(String(plugin.description).replace(/\bHermes( Agent)?\b/g,'Shamash').replace(/\bhermes (auth|tools|gateway|model|setup)\b/g,'shamash $1')):t('plugins_no_description');
 const enabled=plugin&&plugin.enabled!==false;
   const tab=plugin&&plugin.tab;
   const isDashboardPlugin=!!(tab&&tab.path);
@@ -12780,7 +12780,7 @@ function _buildProviderCard(p){
   card.className='provider-card';
   card.dataset.provider=p.id;
   // Use the is_oauth flag from the backend — it reflects _OAUTH_PROVIDERS in providers.py.
-  // key_source can be 'oauth' (hermes auth), 'config_yaml' (token in config.yaml), or 'none'.
+  // key_source can be 'oauth' (shamash auth), 'config_yaml' (token in config.yaml), or 'none'.
   const isOauth=p.is_oauth===true;
   // models_total reflects the complete catalog (e.g. 396 for a large-tier
   // Nous Portal account). The "models" array may be trimmed to a featured
@@ -12834,14 +12834,14 @@ function _buildProviderCard(p){
     const hint=document.createElement('div');
     hint.className='provider-card-hint';
     if(p.key_source==='config_yaml'){
-      hint.textContent=t('providers_oauth_config_yaml_hint')||'Token configured via config.yaml. To update, edit the providers section in your config.yaml or run hermes auth.';
+      hint.textContent=t('providers_oauth_config_yaml_hint')||'Token configured via config.yaml. To update, edit the providers section in your config.yaml or run shamash auth.';
     } else if(p.auth_error){
       hint.textContent=p.auth_error;
       hint.style.color='var(--accent)';
     } else if(p.has_key){
       hint.textContent=t('providers_oauth_hint');
     } else {
-      hint.textContent=t('providers_oauth_not_configured_hint')||'Not authenticated. Run hermes auth in the terminal to configure this provider.';
+      hint.textContent=t('providers_oauth_not_configured_hint')||'Not authenticated. Run shamash auth in the terminal to configure this provider.';
       hint.style.color='var(--muted)';
     }
     body.appendChild(hint);
@@ -13034,7 +13034,7 @@ function _buildProviderCard(p){
     const hint=document.createElement('div');
     hint.className='provider-card-hint';
     hint.textContent=p.is_custom
-      ? 'Custom provider loaded from config.yaml / hermes model. Edit it from the CLI or config file.'
+      ? 'Custom provider loaded from config.yaml / shamash model. Edit it from the CLI or config file.'
       : 'Provider is managed outside the WebUI.';
     body.appendChild(hint);
   }
@@ -14888,7 +14888,7 @@ function _gatewayLocalUnprovenNoteHtml(lifecycle){
   // in inline code, at the locale's {cmd} placeholder. Only static markup and
   // escaped text are added after esc(), so the note stays XSS-safe.
   const raw=lifecycle&&lifecycle.start_command;
-  const command=(typeof raw==='string'&&raw.trim())?raw:'hermes gateway start';
+  const command=(typeof raw==='string'&&raw.trim())?raw:'shamash gateway start';
   const codeStyle='font-family:var(--font-mono,monospace);font-size:11px;background:var(--code-bg);padding:1px 5px;border-radius:4px;white-space:pre-wrap;overflow-wrap:anywhere';
   // Keep each `--flag` whole when the chip wraps: a break inside `--profile`
   // left a bare `--` at the line end, which reads as the end-of-options marker.
@@ -14898,7 +14898,7 @@ function _gatewayLocalUnprovenNoteHtml(lifecycle){
   return esc(t('gateway_local_unproven')).split('{cmd}').join(`<code style="${codeStyle}">${cmdHtml}</code>`);
 }
 function _gatewayActionControls(r){
-  // Lifecycle actions drive the LOCAL `hermes gateway` CLI. Offer them only when
+  // Lifecycle actions drive the LOCAL `shamash gateway` CLI. Offer them only when
   // the server proved that CLI controls the Gateway shown here (#8391); a remote
   // or unproven Gateway stays read-only. Missing capability fails closed.
   const lifecycle=(r&&r.lifecycle&&typeof r.lifecycle==='object')?r.lifecycle:null;

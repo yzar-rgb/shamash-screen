@@ -1408,7 +1408,7 @@ def _provider_has_key(provider_id: str) -> bool:
             if _provider_value_counts_as_api_key(provider_id, _thread_local_env_value(alias)):
                 return True
     # Check credential pool — covers custom providers registered via
-    # `hermes auth add` which store keys in auth.json (not config.yaml).
+    # `shamash auth add` which store keys in auth.json (not config.yaml).
     # Must be outside the `if env_var:` block above: custom providers
     # (custom:bothub, etc.) have no env var, so that block is skipped.
     # Uses the cached _has_explicit_pool_credentials helper which also
@@ -3365,7 +3365,7 @@ def set_provider_key(provider_id: str, api_key: str | None) -> dict[str, Any]:
         return {
             "ok": False,
             "error": f"'{_PROVIDER_DISPLAY.get(provider_id, provider_id)}' uses OAuth authentication. "
-                     f"Use `hermes model` in the terminal to configure it.",
+                     f"Use `shamash model` in the terminal to configure it.",
         }
 
     env_var = _provider_env_var_for(provider_id)

@@ -2881,11 +2881,11 @@ def _agent_gateway_restart_failure_message(target: str, restart_result: dict) ->
     if restart_result.get("message"):
         return (
             f'{target} updated, but gateway restart did not complete: '
-            f'{restart_result["message"]}. Run `hermes gateway restart` manually.'
+            f'{restart_result["message"]}. Run `shamash gateway restart` manually.'
         )
     return (
         f'{target} updated, but gateway restart did not complete. '
-        'Run `hermes gateway restart` manually.'
+        'Run `shamash gateway restart` manually.'
     )
 
 
