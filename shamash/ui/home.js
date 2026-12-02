@@ -395,11 +395,51 @@
   }
 
   // The Home opens at the top, so the greeting shows (a new chat scrolls the message area to its end).
+  // The screen also has a 2-second "settle at the bottom" timer after a chat opens; on the Home it is skipped.
+  var userScrolledAt = 0;
   function toTop() {
     var m = $('messages');
     if (m && m.scrollTop) m.scrollTop = 0;
   }
-  document.addEventListener('shamash:home', function () { [0, 80, 300, 700].forEach(function (ms) { setTimeout(function () { if (document.documentElement.classList.contains('sh-home-on')) toTop(); }, ms); }); });
+  function homeOn() { return document.documentElement.classList.contains('sh-home-on'); }
+  function guardSettle() {
+    var orig = window._settleFinalScroll;
+    if (typeof orig !== 'function' || orig.__shHome) return;
+    var wrapped = function () {
+      if (homeOn()) { try { _programmaticScroll = false; } catch (_) {} return; }
+      return orig.apply(this, arguments);
+    };
+    wrapped.__shHome = true;
+    window._settleFinalScroll = wrapped;
+  }
+  function settleTop() {
+    var since = Date.now();
+    [0, 80, 300, 700, 1500, 2300, 3200].forEach(function (ms) {
+      setTimeout(function () { if (homeOn() && userScrolledAt < since) toTop(); }, ms);
+    });
+  }
+  ['wheel', 'touchmove', 'keydown'].forEach(function (ev) {
+    document.addEventListener(ev, function (e) {
+      if (ev === 'keydown' && !/^(PageUp|PageDown|ArrowUp|ArrowDown|Home|End| )$/.test(e.key || '')) return;
+      userScrolledAt = Date.now();
+    }, { passive: true, capture: true });
+  });
+  // A chat restored empty after a reload can leave the "Loading conversation..." line on the Home.
+  function clearStaleLoading() {
+    var mi = $('msgInner');
+    var noSession = true;
+    try { noSession = !(typeof S !== 'undefined' && S && S.session); } catch (_) {}
+    if (mi && noSession && mi.children.length <= 1 && /Loading conversation/i.test(mi.textContent || '')) mi.innerHTML = '';
+  }
+  document.addEventListener('shamash:home', settleTop);
+  // (the screen can write that line after the Home is already showing, so watch for it)
+  function watchStaleLoading() {
+    var mi = $('msgInner');
+    if (!mi || mi._shLoadWatch || !window.MutationObserver) return;
+    mi._shLoadWatch = true;
+    new MutationObserver(function () { if (homeOn()) setTimeout(clearStaleLoading, 0); }).observe(mi, { childList: true });
+    [500, 1500, 3000, 6000].forEach(function (ms) { setTimeout(function () { if (homeOn()) clearStaleLoading(); }, ms); });
+  }
 
   // Is the Home (empty chat) showing?
   function syncOn() {
@@ -407,8 +447,8 @@
     var on = !!(es && es.style.display !== 'none' && !es.classList.contains('no-welcome'));
     var was = document.documentElement.classList.contains('sh-home-on');
     document.documentElement.classList.toggle('sh-home-on', on);
-    if (on && !was) { expanded = {}; render(); load(false); }
-    if (on) toTop();
+    if (on && !was) { expanded = {}; render(); load(false); guardSettle(); toTop(); settleTop(); }
+    if (on) { clearStaleLoading(); watchStaleLoading(); }
     fitMenus();
   }
 

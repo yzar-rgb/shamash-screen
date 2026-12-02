@@ -429,6 +429,30 @@ def patch_gateway_words():
     t = t.replace("'Gateway not configured'", "'Background helper is off'")
     p.write_text(t, encoding="utf-8")
 
+
+EN_WORDS = [  # English (first block only): Preferences / System / Extensions wording without WebUI / Agent
+    ("settings_extensions_meta: 'Browse, install, and manage WebUI extensions.',",
+     "settings_extensions_meta: 'Browse, install, and manage add-ons for the screen.',"),
+    ("settings_label_external_sessions: 'Show non-WebUI sessions',",
+     "settings_label_external_sessions: 'Show chats from outside the screen',"),
+    ("settings_desc_sync_insights: 'Mirrors WebUI token usage to state.db so /insights includes browser session data. Off by default.',",
+     "settings_desc_sync_insights: 'Counts this screen\\'s usage in /insights too. Off by default.',"),
+    ("settings_desc_ignore_agent_updates: 'Keep WebUI update checks on, but hide Agent update notices and skip Agent update fetches.',",
+     "settings_desc_ignore_agent_updates: 'Keep checking for screen updates, but hide engine update notices and skip engine update checks.',"),
+    ("settings_desc_shutdown_before_cmd: 'Gracefully stops the local WebUI server. Useful if you launched via ',",
+     "settings_desc_shutdown_before_cmd: 'Safely stops this Shamash screen. Useful if you started it with ',"),
+    ("Applies to WebUI updates only.',", "Applies to screen updates only.',"),
+]
+
+
+def patch_en_words():
+    p = ROOT / "static" / "i18n.js"
+    t = p.read_text(encoding="utf-8")
+    for old, new in EN_WORDS:
+        if new not in t:
+            t = t.replace(old, new, 1)
+    p.write_text(t, encoding="utf-8")
+
 def main():
     if "--check" in sys.argv:
         left = leftovers()
@@ -446,6 +470,7 @@ def main():
     patch_version_chips()
     patch_update_labels()
     patch_gateway_words()
+    patch_en_words()
     write_words_module()
     patch_engine_text()
     patch_rare_words()
