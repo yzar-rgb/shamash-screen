@@ -5,10 +5,15 @@
   'use strict';
   var FLAME = '/extensions/flame.svg?v=2';
 
-  // 1. The Shamash skin. Picked automatically the first time; changeable in Settings > Appearance.
+  // 1. The Shamash skin. Picked automatically on the first visit only; changeable in Settings > Appearance,
+  //    and an explicit pick (the upstream "Default" skin too) is respected after that.
+  //    "shamash-skin-seen" marks that the first-visit choice was made in this browser: before it is set,
+  //    a stored "default" can only be the screen's own normalisation of an empty choice, not a pick.
   try {
     var cur = localStorage.getItem('hermes-skin');
-    if (!cur || cur === 'default') localStorage.setItem('hermes-skin', 'shamash');
+    var seen = localStorage.getItem('shamash-skin-seen');
+    if (!cur || (!seen && cur === 'default')) localStorage.setItem('hermes-skin', 'shamash');
+    if (!seen) localStorage.setItem('shamash-skin-seen', '1');
   } catch (e) { /* private mode: the skin is still offered in Settings */ }
   function addSkin() {
     if (typeof window.registerHermesSkin !== 'function') return false;

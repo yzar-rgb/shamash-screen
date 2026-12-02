@@ -140,7 +140,7 @@
       .replace(/`([^`]*)`/g, '$1')
       .replace(/^\s*\[[ xX]\]\s+/, '')
       .replace(/\s+/g, ' ').trim();
-    if (s.length > 110) s = s.slice(0, 110).replace(/\s+\S*$/, '') + '…';
+    if (s.length > 300) s = s.slice(0, 300).replace(/\s+\S*$/, '') + '…';
     return s;
   }
 
@@ -254,6 +254,19 @@
 
   // ---------------------------------------------------------------- render
   var home = null, listsBox = null;
+  var expanded = {};   // list key -> true while "+N more" is open (until the Home is left)
+
+  // How many lines each list shows before "+N more": fewer on phones and short screens,
+  // so the whole Home fits without scrolling. Counted here (not hidden by CSS), so "+N more" is exact.
+  function lineLimit(max) {
+    var w = window.innerWidth || 1200, h = window.innerHeight || 900;
+    var skin = (document.documentElement.dataset.skin || '').toLowerCase();
+    if (w < 900) return Math.min(max, 2);
+    if (skin === 'desk') return max;          // Desk: its own tall side column
+    if (h < 960) return Math.min(max, 2);
+    if (h < 1100) return Math.min(max, 3);
+    return max;
+  }
 
   function setMsg(text) {
     var ta = $('msg');
@@ -330,7 +343,30 @@
       sec.appendChild(t);
       var ul = el('ul', 'sh-list-items');
       if (!items.length) ul.appendChild(el('li', 'sh-list-empty', L.key === 'done_today' ? 'Nothing yet today' : 'Nothing right now'));
-      items.slice(0, max).forEach(function (s) { var li = el('li', null, s); li.title = s; ul.appendChild(li); });
+      var limit = lineLimit(max), open = !!expanded[L.key];
+      items.forEach(function (s, i) {
+        var li = el('li', 'sh-item', s);
+        li.title = s;
+        if (i >= limit && !open) li.hidden = true;
+        // a long line shows 2 lines; tap / click it (or Enter) to read it whole
+        li.addEventListener('click', function () { li.classList.toggle('sh-full'); });
+        ul.appendChild(li);
+      });
+      if (items.length > limit) {
+        var mli = el('li', 'sh-list-more');
+        var more = el('button', 'sh-more-btn', open ? 'Show less' : '+' + (items.length - limit) + ' more');
+        more.type = 'button';
+        more.setAttribute('aria-expanded', open ? 'true' : 'false');
+        more.addEventListener('click', function (ev) {
+          ev.stopPropagation();
+          expanded[L.key] = !expanded[L.key];
+          render();
+          var again = listsBox.querySelector('.sh-list-' + L.cls + ' .sh-more-btn');
+          if (again) try { again.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
+        });
+        mli.appendChild(more);
+        ul.appendChild(mli);
+      }
       sec.appendChild(ul);
       listsBox.appendChild(sec);
     });
@@ -364,7 +400,46 @@
     var on = !!(es && es.style.display !== 'none' && !es.classList.contains('no-welcome'));
     var was = document.documentElement.classList.contains('sh-home-on');
     document.documentElement.classList.toggle('sh-home-on', on);
-    if (on && !was) { render(); load(false); }
+    if (on && !was) { expanded = {}; render(); load(false); }
+    fitMenus();
+  }
+
+  // ---------------------------------------------------------------- composer menus on the Home
+  // The screen opens the model / workspace menus upward from the message box, sized for a box at the
+  // bottom. On the Home the box sits mid-screen, so the menu could run under the title bar. Cap it to
+  // the room above the box (it scrolls inside), or open it downward when there is more room below.
+  var MENUS = ['composerModelDropdown', 'composerWsDropdown'];
+  function fitMenus() {
+    var root = document.documentElement;
+    var on = root.classList.contains('sh-home-on') && (window.innerWidth || 0) > 640;
+    MENUS.forEach(function (id) {
+      var dd = $(id);
+      if (!dd) return;
+      var footer = dd.parentNode && dd.parentNode.classList && dd.parentNode.classList.contains('composer-footer') ? dd.parentNode : null;
+      var open = dd.classList.contains('open') || (id === 'composerWsDropdown' && !dd.hidden);
+      // (only touch the class when it changes: the menus are watched for class changes)
+      if (!on || !footer || !open) { setDown(dd, false); dd.style.removeProperty('--sh-menu-max'); return; }
+      var tb = document.querySelector('.app-titlebar');
+      var top = tb && tb.offsetParent !== null ? tb.getBoundingClientRect().bottom : 0;
+      var f = footer.getBoundingClientRect();
+      var above = Math.floor(f.top - 4 - top - 8);
+      var below = Math.floor((window.innerHeight || 0) - f.bottom - 4 - 8);
+      var natural = Math.min(dd.scrollHeight || 0, Math.round((window.innerHeight || 0) * 0.7), 640);
+      var down = above < Math.min(natural, 360) && below > above;
+      setDown(dd, down);
+      dd.style.setProperty('--sh-menu-max', Math.max(160, down ? below : above) + 'px');
+    });
+  }
+  function setDown(dd, down) {
+    if (dd.classList.contains('sh-menu-down') !== down) dd.classList.toggle('sh-menu-down', down);
+  }
+  function watchMenus() {
+    MENUS.forEach(function (id) {
+      var dd = $(id);
+      if (!dd || dd._shWatched) return;
+      dd._shWatched = true;
+      new MutationObserver(function () { fitMenus(); }).observe(dd, { attributes: true, attributeFilter: ['class', 'hidden'] });
+    });
   }
 
   // ---------------------------------------------------------------- message box: On my Mac + Options
@@ -380,6 +455,31 @@
     if (!ta) return;
     setMsg(ta.value.indexOf(MAC_PREFIX) === 0 ? ta.value.slice(MAC_PREFIX.length) : MAC_PREFIX + ta.value);
   }
+  // True when the box holds nothing but "On my Mac:" (and no files): nothing to send yet.
+  function onlyPrefix() {
+    var ta = $('msg');
+    if (!ta || ta.value.trim() !== MAC_PREFIX.trim()) return false;
+    try { if (S.pendingFiles && S.pendingFiles.length) return false; } catch (e) { /* ignore */ }
+    try { if (typeof window._hasPendingSelections === 'function' && window._hasPendingSelections()) return false; } catch (e) { /* ignore */ }
+    return true;
+  }
+  // The screen decides Send / Stop / disabled from "does the box have content?": the prefix alone
+  // counts as empty, so Send stays disabled (and Stop still shows while a reply is running).
+  function guardSend() {
+    if (window._shMacGuard || typeof window._composerHasContent !== 'function') return;
+    var orig = window._composerHasContent;
+    window._composerHasContent = function () { return onlyPrefix() ? false : orig.apply(this, arguments); };
+    window._shMacGuard = true;
+    var ta = $('msg'), send = $('btnSend');
+    // Enter (or a click that slips through) with only the prefix: do nothing.
+    if (ta) ta.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && onlyPrefix()) { e.preventDefault(); e.stopImmediatePropagation(); }
+    }, true);
+    if (send) send.addEventListener('click', function (e) {
+      if (onlyPrefix() && !S.busy) { e.preventDefault(); e.stopImmediatePropagation(); }
+    }, true);
+    if (typeof window.updateSendBtn === 'function') { try { window.updateSendBtn(); } catch (e) { /* ignore */ } }
+  }
 
   function setupComposer() {
     var attach = $('btnAttach'), ta = $('msg');
@@ -393,7 +493,9 @@
       b.addEventListener('click', toggleMac);
       attach.parentNode.insertBefore(b, attach.nextSibling);
       ta.addEventListener('input', syncMacBtn);
+      b.setAttribute('aria-label', 'On my Mac');
     }
+    guardSend();
     var ob = $('composerMobileConfigBtn');
     if (ob && !ob.querySelector('.sh-opts-label')) {
       ob.appendChild(el('span', 'sh-opts-label', 'Options'));
@@ -423,8 +525,15 @@
     syncOn();
     load(true);
     new MutationObserver(syncOn).observe(es, { attributes: true, attributeFilter: ['style', 'class'] });
-    new MutationObserver(place).observe(document.documentElement, { attributes: true, attributeFilter: ['data-skin'] });
+    new MutationObserver(function () { render(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-skin'] });
     if (wide.addEventListener) wide.addEventListener('change', place);
+    watchMenus();
+    // lines per list depend on the screen size; menus are re-fitted when the window changes
+    var rt = null;
+    window.addEventListener('resize', function () {
+      clearTimeout(rt);
+      rt = setTimeout(function () { if (document.documentElement.classList.contains('sh-home-on')) render(); fitMenus(); }, 150);
+    });
     // a new chat / switched chat may be in another workspace; the clock moves on
     setInterval(function () { if (document.documentElement.classList.contains('sh-home-on') && !document.hidden) { load(false); } }, 60000);
     document.addEventListener('visibilitychange', function () { if (!document.hidden && document.documentElement.classList.contains('sh-home-on')) load(false); });

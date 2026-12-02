@@ -28,12 +28,27 @@
 .sh-list-running .sh-dot { background: var(--sh-flame, var(--accent)); opacity: .7; }
 .sh-list-count { margin-left: auto; font-variant-numeric: tabular-nums; }
 .sh-list-items { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 5px; }
-.sh-list-items li { font-size: 13px; line-height: 1.4; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sh-list-items li { font-size: 13px; line-height: 1.4; color: var(--text); overflow-wrap: anywhere; }
+/* a long line shows two lines; a tap / click shows it whole */
+.sh-list-items li.sh-item { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; cursor: default; }
+.sh-list-items li.sh-item.sh-full { display: block; -webkit-line-clamp: unset; line-clamp: none; }
+.sh-list-items li[hidden] { display: none !important; }
 .sh-list-items li.sh-list-empty, .sh-list-items li.sh-list-more { color: var(--muted); }
+.sh-more-btn { padding: 2px 0; border: 0; background: none; font: inherit; font-size: 12.5px; color: var(--accent-text, var(--accent)); cursor: pointer; text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 2px; }
+.sh-more-btn:hover { text-decoration-color: currentColor; }
+.sh-more-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
+
+/* Glow / Quiet Flame: one calm card, the three lists stacked at full width (long lines stay readable) */
+:root[data-skin="shamash"] .sh-home-lists, :root[data-skin="quietflame"] .sh-home-lists { flex-direction: column; gap: 0; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); padding: 2px 16px; }
+:root[data-skin="shamash"] .sh-list, :root[data-skin="quietflame"] .sh-list { display: flex; gap: 14px; align-items: baseline; border: 0; border-radius: 0; background: none; padding: 10px 0; }
+:root[data-skin="shamash"] .sh-list + .sh-list, :root[data-skin="quietflame"] .sh-list + .sh-list { border-top: 1px solid var(--border); }
+:root[data-skin="shamash"] .sh-list-title, :root[data-skin="quietflame"] .sh-list-title { width: 118px; flex: none; margin: 0; }
+:root[data-skin="shamash"] .sh-list-count, :root[data-skin="quietflame"] .sh-list-count { margin-left: 2px; }
+:root[data-skin="shamash"] .sh-list-items, :root[data-skin="quietflame"] .sh-list-items { flex: 1; min-width: 0; gap: 4px; }
 
 /* lists under the message box (wide screens, every look but Desk): everything centred as one block */
 #mainChat > .sh-home-lists { display: none; }
-html.sh-home-on #mainChat > .sh-home-lists:not([hidden]) { display: flex; align-self: center; width: calc(100% - 48px); margin: 14px 24px 28px; flex: 0 0 auto; }
+html.sh-home-on #mainChat > .sh-home-lists:not([hidden]) { display: flex; align-self: center; width: calc(100% - 48px); margin: 14px 24px 28px; flex: 0 1 auto; min-height: 0; overflow-y: auto; }
 html.sh-home-on.sh-home-below #mainChat { justify-content: safe center; }
 html.sh-home-on.sh-home-below #mainChat > .messages-shell { flex: 0 1 auto; min-height: 0; }
 html.sh-home-on.sh-home-below #messages { flex: 0 1 auto; padding-bottom: 0; }
@@ -87,6 +102,9 @@ html[data-skin="candlelight"].sh-home-on #mainChat { background: radial-gradient
 :root[data-skin="desk"] .sh-list-count::before { content: "· "; }
 :root[data-skin="desk"] .sh-list-items { gap: 0; }
 :root[data-skin="desk"] .sh-list-items li { position: relative; padding: 8px 0 8px 17px; border-top: 1px solid var(--border); font-size: 14px; color: #161816; }
+/* clamped lines: no bottom padding (it would show the start of a 3rd line); the gap moves outside */
+:root[data-skin="desk"] .sh-list-items li.sh-item:not(.sh-full) { padding-bottom: 0; margin-bottom: 8px; }
+:root[data-skin="desk"] .sh-list-items li.sh-item:not(.sh-full)::before { margin-top: -7.5px; }
 :root[data-skin="desk"] .sh-list-items li::before { content: ""; position: absolute; left: 0; top: 50%; margin-top: -3.5px; width: 7px; height: 7px; border-radius: 50%; background: #9AA09C; }
 :root[data-skin="desk"] .sh-list-needs li::before { background: #B4561F; }
 :root[data-skin="desk"] .sh-list-running li::before { background: #1E7A5F; }
@@ -116,7 +134,10 @@ html[data-skin="desk"].sh-home-side #messages { padding-left: 0; }
   .sh-home-lists { flex-direction: column; gap: 8px; }
   .sh-list { padding: 10px 12px; }
   .sh-list-title { margin-bottom: 5px; }
-  .sh-list-items li:nth-child(n+3) { display: none; }
+  :root[data-skin="shamash"] .sh-home-lists, :root[data-skin="quietflame"] .sh-home-lists { padding: 0 12px; }
+  :root[data-skin="shamash"] .sh-list, :root[data-skin="quietflame"] .sh-list { display: block; padding: 9px 0; }
+  :root[data-skin="shamash"] .sh-list-title, :root[data-skin="quietflame"] .sh-list-title { width: auto; margin-bottom: 5px; }
+  :root[data-skin="shamash"] .sh-list-count, :root[data-skin="quietflame"] .sh-list-count { margin-left: auto; }
   :root[data-skin="shamash"] .sh-home-flame { display: none; }
   :root[data-skin="candlelight"] .sh-home-greet { font-size: 44px; }
   :root[data-skin="candlelight"] .sh-home-tag { display: none; }
@@ -149,11 +170,39 @@ html.sh-opts .composer-mobile-config-panel > #profileChipWrap .composer-profile-
 @media (max-width: 640px) {
   html.sh-opts .composer-footer .icon-btn.composer-mobile-config-btn { height: 36px !important; min-height: 36px !important; }
 }
-
-/* short screens: fewer lines so the whole Home fits without scrolling */
-@media (min-width: 900px) and (max-height: 800px) {
-  html.sh-home-below .sh-list-items li:nth-child(n+4) { display: none; }
+/* narrow phones: the chips give up their words (icon only, name kept in aria-label / tooltip) so
+   "On my Mac" never slides under the Send button */
+/* phones: Candlelight's list label sits above its lines (full width for the text) */
+@media (max-width: 640px) {
+  :root[data-skin="candlelight"] .sh-list { display: block; }
+  :root[data-skin="candlelight"] .sh-list-title { width: auto; margin-bottom: 4px; }
 }
-@media (min-width: 900px) and (max-height: 680px) {
-  html.sh-home-below .sh-list-items li:nth-child(n+3) { display: none; }
+@media (max-width: 400px) {
+  .sh-mac-btn { width: 36px; height: 36px; padding: 0; justify-content: center; border-radius: 18px; }
+  .sh-mac-btn > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .sh-mac-btn svg { width: 16px; height: 16px; }
+}
+@media (max-width: 340px) {
+  html.sh-opts .composer-footer .icon-btn.composer-mobile-config-btn { padding: 0 !important; width: 36px !important; justify-content: center; }
+  html.sh-opts .sh-opts-label { display: none; }
+}
+
+/* short screens: home.js shows fewer lines per list (with an exact "+N more") so the Home fits */
+
+/* ---------- composer menus on the Home (box mid-screen): never under the title bar ----------
+   home.js measures the room above / below the box and sets --sh-menu-max (+ .sh-menu-down). */
+@media (min-width: 641px) {
+  html.sh-home-on .composer-footer > .model-dropdown:not(.model-dropdown--floating),
+  html.sh-home-on .composer-footer > .ws-dropdown-footer { max-height: min(70vh, 640px, var(--sh-menu-max, 70vh)); overflow-y: auto; }
+  html.sh-home-on .composer-footer > .sh-menu-down:not(.model-dropdown--floating) { top: calc(100% + 4px); bottom: auto; box-shadow: 0 8px 24px rgba(0, 0, 0, .4); }
+}
+/* phones: the workspace menu is a little taller than the screen's 320px, so its last row
+   ("Manage workspaces") is not clipped */
+@media (max-width: 640px) {
+  .composer-footer > .ws-dropdown-footer { max-height: min(380px, calc(100vh - 160px)); }
+}
+
+/* ---------- tablets / narrow windows (641-899px): the Home centred, not pushed to the bottom ---------- */
+@media (min-width: 641px) and (max-width: 899px) {
+  .empty-state.sh-has-home { justify-content: center; }
 }
