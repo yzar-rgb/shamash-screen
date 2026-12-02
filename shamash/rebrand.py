@@ -528,6 +528,43 @@ def patch_updates_off():
     p.write_text(t, encoding="utf-8")
 
 
+def patch_pdf_preview():
+    """PDF file cards (Joseph, Dec 2): the viewer is served by Shamash itself (a filter or a slow
+    outside site left the card on "Loading PDF {0}..." forever), every card gives up on its own
+    after 30 s with a download link, the file can be saved while it loads, and "{0}" is filled in."""
+    src = HERE / "vendor" / "pdfjs" / "4.9.155"
+    dst = ROOT / "static" / "vendor" / "pdfjs" / "4.9.155"
+    dst.mkdir(parents=True, exist_ok=True)
+    for f in ("pdf.min.mjs", "pdf.worker.min.mjs", "LICENSE"):
+        shutil.copyfile(src / f, dst / f)
+    p = ROOT / "static" / "ui.js"
+    t = p.read_text(encoding="utf-8")
+    t = t.replace(
+        "${esc(typeof t==='function'?t('pdf_loading'):'Loading')} ${fname}...</div>`;",
+        "${esc(typeof t==='function'?t('pdf_loading',ref.split('/').pop()||ref):'Loading')}</div>`;", 1)
+    mark = "    // Shamash: the file can be saved while the preview loads; each card gives up on its own\n"
+    if mark not in t:
+        t = t.replace(
+            "    const dlUrl=_mediaPreviewUrl(path,{download:true,snap:snap||undefined});\n    const loadPdf=(pdfjsLib)=>{",
+            "    const dlUrl=_mediaPreviewUrl(path,{download:true,snap:snap||undefined});\n" + mark +
+            "    el.insertAdjacentHTML('beforeend',` <a class=\"pdf-download-link\" href=\"${dlUrl}\" download=\"${esc(fname)}\">${t('pdf_download')} ↓</a>`);\n"
+            "    const _shGiveUp=()=>{ if(el.isConnected&&el.classList.contains('pdf-preview-load')) el.outerHTML=`<div class=\"pdf-preview-fallback\"><a class=\"msg-media-link\" href=\"${dlUrl}\" download=\"${esc(fname)}\">📎 ${esc(fname)}</a><br><span style=\"color:var(--muted);font-size:12px\">${t('pdf_error')}</span></div>`; };\n"
+            "    setTimeout(_shGiveUp,30000);\n"
+            "    window.addEventListener('pdfjs-failed',_shGiveUp,{once:true});\n"
+            "    const loadPdf=(pdfjsLib)=>{", 1)
+    t = t.replace("const _pdfSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@4.9.155/build/pdf.min.mjs';",
+                  "const _pdfSrc=new URL('static/vendor/pdfjs/4.9.155/pdf.min.mjs',document.baseURI).href; // Shamash: served by Shamash itself", 1)
+    t = t.replace("const _pdfWorker='https://cdn.jsdelivr.net/npm/pdfjs-dist@4.9.155/build/pdf.worker.min.mjs';",
+                  "const _pdfWorker=new URL('static/vendor/pdfjs/4.9.155/pdf.worker.min.mjs',document.baseURI).href;", 1)
+    onerr = "      s.onerror=()=>{ _pdfjsLoading=false; window.dispatchEvent(new Event('pdfjs-failed')); }; // Shamash\n"
+    if onerr not in t:
+        t = t.replace("      s.onload=()=>URL.revokeObjectURL(_pdfBlobUrl);\n", "      s.onload=()=>URL.revokeObjectURL(_pdfBlobUrl);\n" + onerr, 1)
+    for need in ("t('pdf_loading',ref.split", mark, "static/vendor/pdfjs/4.9.155/pdf.min.mjs", "static/vendor/pdfjs/4.9.155/pdf.worker.min.mjs", onerr):
+        if need not in t:
+            raise SystemExit("patch_pdf_preview: upstream PDF code changed, look again: " + need[:50])
+    p.write_text(t, encoding="utf-8")
+
+
 def main():
     if "--check" in sys.argv:
         left = leftovers()
@@ -552,6 +589,7 @@ def main():
     patch_engine_text()
     patch_rare_words()
     patch_login_page()
+    patch_pdf_preview()
     left = leftovers()
     print(f"Rebranded. Visible 'Hermes' left: {len(left)}")
     for h in left[:40]:

@@ -4435,7 +4435,7 @@ function _inlineMediaHtmlForRef(ref, sessionId, altText){
   }
   if(_PDF_EXTS.test(ref)){
     const fname=esc(ref.split('/').pop()||ref);
-    return `<div class="pdf-preview-load" data-path="${esc(ref)}"><span class="pdf-preview-spinner">⏳</span> ${esc(typeof t==='function'?t('pdf_loading'):'Loading')} ${fname}...</div>`;
+    return `<div class="pdf-preview-load" data-path="${esc(ref)}"><span class="pdf-preview-spinner">⏳</span> ${esc(typeof t==='function'?t('pdf_loading',ref.split('/').pop()||ref):'Loading')}</div>`;
   }
   if(_HTML_EXTS.test(ref)){
     return `<div class="html-preview-load" data-path="${esc(ref)}"><span class="html-preview-spinner">⏳</span> ${esc(typeof t==='function'?t('html_loading'):'Loading')}...</div>`;
@@ -26175,6 +26175,11 @@ function loadPdfInline(container){
     const mediaUrl=_mediaPreviewUrl(path,{snap:snap||undefined});
     // Freeze action URLs alongside the fetch: callbacks may run in another session.
     const dlUrl=_mediaPreviewUrl(path,{download:true,snap:snap||undefined});
+    // Shamash: the file can be saved while the preview loads; each card gives up on its own
+    el.insertAdjacentHTML('beforeend',` <a class="pdf-download-link" href="${dlUrl}" download="${esc(fname)}">${t('pdf_download')} ↓</a>`);
+    const _shGiveUp=()=>{ if(el.isConnected&&el.classList.contains('pdf-preview-load')) el.outerHTML=`<div class="pdf-preview-fallback"><a class="msg-media-link" href="${dlUrl}" download="${esc(fname)}">📎 ${esc(fname)}</a><br><span style="color:var(--muted);font-size:12px">${t('pdf_error')}</span></div>`; };
+    setTimeout(_shGiveUp,30000);
+    window.addEventListener('pdfjs-failed',_shGiveUp,{once:true});
     const loadPdf=(pdfjsLib)=>{
       fetch(mediaUrl)
         .then(r=>_requireMediaResponse(r).arrayBuffer())
@@ -26237,14 +26242,15 @@ function loadPdfInline(container){
       loadPdf(window._pdfjsLib);
     } else if(!_pdfjsLoading){
       _pdfjsLoading=true;
-      const _pdfSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@4.9.155/build/pdf.min.mjs';
-      const _pdfWorker='https://cdn.jsdelivr.net/npm/pdfjs-dist@4.9.155/build/pdf.worker.min.mjs';
+      const _pdfSrc=new URL('static/vendor/pdfjs/4.9.155/pdf.min.mjs',document.baseURI).href; // Shamash: served by Shamash itself
+      const _pdfWorker=new URL('static/vendor/pdfjs/4.9.155/pdf.worker.min.mjs',document.baseURI).href;
       const _pdfBlob=new Blob([`import*as p from'${_pdfSrc}';p.GlobalWorkerOptions.workerSrc='${_pdfWorker}';window._pdfjsLib=p;window._pdfjsReady=true;window.dispatchEvent(new Event('pdfjs-ready'));`],{type:'application/javascript'});
       const s=document.createElement('script');
       s.type='module';
       const _pdfBlobUrl=URL.createObjectURL(_pdfBlob);
       s.src=_pdfBlobUrl;
       s.onload=()=>URL.revokeObjectURL(_pdfBlobUrl);
+      s.onerror=()=>{ _pdfjsLoading=false; window.dispatchEvent(new Event('pdfjs-failed')); }; // Shamash
       document.head.appendChild(s);
       window.addEventListener('pdfjs-ready',()=>{ _pdfjsReady=true; loadPdf(window._pdfjsLib); },{once:true});
       setTimeout(()=>{
