@@ -70,22 +70,68 @@
     return true;
   }
 
-  // The 4 looks first in the picker; the other skins stay below them.
+  // The 4 looks first in the picker; the other skins stay below them, under a small "More skins" label.
   function orderPicker() {
     var grid = document.getElementById('skinPickerGrid');
     if (!grid) return;
+    var last = null;
     for (var i = KEYS.length - 1; i >= 0; i--) {
       var b = grid.querySelector('.skin-pick-btn[data-skin-val="' + KEYS[i] + '"]');
       if (!b) continue;
       b.classList.add('sh-look-btn');
+      if (!last) last = b;
       if (grid.firstElementChild !== b) grid.insertBefore(b, grid.firstElementChild);
     }
+    var label = grid.querySelector('.sh-skin-more');
+    var others = grid.querySelector('.skin-pick-btn:not(.sh-look-btn)');
+    if (!last || !others) { if (label) label.remove(); return; }
+    if (!label) { label = document.createElement('div'); label.className = 'sh-skin-more'; label.textContent = 'More skins'; }
+    if (last.nextElementSibling !== label) grid.insertBefore(label, last.nextElementSibling);
+  }
+  function pickerInOrder(grid) {
+    var first = grid.firstElementChild;
+    if (!first || first.dataset.skinVal !== KEYS[0]) return false;
+    var others = grid.querySelector('.skin-pick-btn:not(.sh-look-btn)');
+    return !others || !!grid.querySelector('.sh-skin-more');
+  }
+
+  // Our 4 looks each have a fixed design (Glow, Quiet Flame, Candlelight dark; Desk light), so the
+  // Light / Dark / System buttons would light up but change nothing. While one of them is active the
+  // Theme buttons are shown as unavailable, with a short note; upstream skins get them back unchanged.
+  function look(k) { for (var i = 0; i < LOOKS.length; i++) if (LOOKS[i].value === k) return LOOKS[i]; return null; }
+  function syncTheme() {
+    var grid = document.getElementById('themePickerGrid');
+    if (!grid) return;
+    var l = look((document.documentElement.dataset.skin || '').toLowerCase());
+    var btns = grid.querySelectorAll('.theme-pick-btn');
+    for (var i = 0; i < btns.length; i++) {
+      var b = btns[i];
+      if (l) {
+        if (!b.disabled) { b.disabled = true; b.dataset.shLocked = '1'; }
+        b.setAttribute('aria-disabled', 'true');
+        b.title = l.name + ' has its own ' + l.scheme + ' design';
+      } else if (b.dataset.shLocked) {
+        b.disabled = false; delete b.dataset.shLocked;
+        b.removeAttribute('aria-disabled'); b.removeAttribute('title');
+      }
+    }
+    var note = document.getElementById('shThemeNote');
+    if (!note) {
+      note = document.createElement('div');
+      note.id = 'shThemeNote'; note.className = 'sh-theme-note';
+      grid.parentNode.insertBefore(note, grid.nextSibling);
+    }
+    note.hidden = !l;
+    if (l) note.textContent = l.scheme === 'light'
+      ? l.name + ' is a light look with its own design, so Theme does not change it. For a dark look, pick Glow, Quiet Flame or Candlelight below.'
+      : l.name + ' is a dark look with its own design, so Theme does not change it. For a light look, pick Desk below.';
   }
 
   // Mark the html element so CSS can tell "one of our looks" apart from the upstream skins.
   function mark() {
     var k = (document.documentElement.dataset.skin || '').toLowerCase();
     document.documentElement.classList.toggle('sh-look', KEYS.indexOf(k) >= 0);
+    syncTheme();
   }
 
   function start() {
@@ -96,8 +142,7 @@
     // the picker is rebuilt whenever Settings opens or a skin registers: keep our order
     var grid = document.getElementById('skinPickerGrid');
     if (grid) new MutationObserver(function () {
-      var first = grid.firstElementChild;
-      if (first && first.dataset.skinVal !== KEYS[0]) orderPicker();
+      if (!pickerInOrder(grid)) orderPicker();
     }).observe(grid, { childList: true });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();

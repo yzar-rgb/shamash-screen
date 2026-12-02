@@ -47,3 +47,21 @@
 :root[data-skin="desk"] #msg { color: #161816; }
 :root[data-skin="desk"] #msg::placeholder { color: #6E736F; }
 :root[data-skin="desk"] .skin-pick-btn.active, :root[data-skin="desk"] .theme-pick-btn.active { border-color: #1E7A5F !important; box-shadow: 0 0 0 1px #1E7A5F !important; }
+:root[data-skin="desk"] .send-btn.stop:not(:disabled), :root[data-skin="desk"] .send-btn.interrupt:not(:disabled) { background: var(--danger); color: #fff; }
+
+/* ---- Links: the look's own link colour everywhere (no browser-default blue on dark boxes).
+   :where() keeps this weaker than any link that already has its own styling. ---- */
+:where(html.sh-look) a { color: var(--link); }
+:where(html.sh-look) a:hover { color: var(--accent-text); }
+/* warning / alert boxes (e.g. Scheduled jobs "Gateway not configured"): readable title and link */
+html.sh-look .detail-alert a, html.sh-look .cron-script-job-banner a { color: var(--link); text-decoration: underline; text-underline-offset: 2px; }
+html.sh-look .detail-alert-title { color: var(--warning); }
+
+/* ---- Settings > Appearance: Theme does not apply to these 4 looks (each has its own light/dark design) ---- */
+html.sh-look #themePickerGrid .theme-pick-btn { opacity: .45; cursor: not-allowed; }
+html.sh-look #mainSettings #themePickerGrid .theme-pick-btn.active,
+html.sh-look #mainSettings #themePickerGrid .theme-pick-btn:hover { border-color: var(--border) !important; box-shadow: none !important; background: var(--bg) !important; }
+.sh-theme-note { margin-top: 8px; font-size: 12.5px; line-height: 1.45; color: var(--text2); }
+.sh-theme-note[hidden] { display: none; }
+/* skin picker: our 4 looks first, then a small label over the other skins */
+#skinPickerGrid .sh-skin-more { grid-column: 1 / -1; margin: 8px 0 0; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
