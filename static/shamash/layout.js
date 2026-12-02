@@ -296,7 +296,7 @@
     var c = collapsed();
     if (c === wasCollapsed) return;
     wasCollapsed = c;
-    if (!isDesktop()) return;
+    if (!isDesktop()) { subnav.style.width = ''; return; }
     clearTimeout(unfreezeTimer);
     if (c) { if (!subnav.style.width && subnav.offsetWidth > 120) subnav.style.width = subnav.offsetWidth + 'px'; return; }
     unfreezeTimer = setTimeout(guard(function () { if (!collapsed()) subnav.style.width = ''; }), 450);
@@ -660,6 +660,7 @@
     if (lay) new MutationObserver(guard(freezeSubnav)).observe(lay, { attributes: true, attributeFilter: ['class'] });
   }
   function onGlobalClick(e) {
+    if (!(e.target.closest && e.target.closest('[data-sh-section="home"]'))) showDrawerAgain();
     if (moreMenu && !moreMenu.hidden && !moreMenu.contains(e.target) && !(e.target.closest && e.target.closest('[data-sh-section="more"]'))) closeMore();
     syncSoon();
   }
@@ -677,7 +678,10 @@
     watchShell();
     D.addEventListener('click', onGlobalClick, true);
     D.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeMore(); });
-    window.addEventListener('resize', function () { closeMore(); syncSoon(); });
+    window.addEventListener('resize', function () {
+      closeMore(); syncSoon();
+      if (subnav && (!isDesktop() || !collapsed())) subnav.style.width = '';   // a frozen pill row never outlives a resize
+    });
     sync();
     later(sync);
   });

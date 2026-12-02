@@ -520,8 +520,9 @@ def patch_updates_off():
             else:
                 return j(handler, {"disabled": True})""", """            return j(handler, {"disabled": True})  # Shamash: off means off, even for Check now""", 1)
     guard = 'if parsed.path in ("/api/updates/apply", "/api/updates/force", "/api/updates/clear_lock"):\n'
-    add = ('        if parsed.path != "/api/updates/clear_lock" and not load_settings().get("check_for_updates", True):\n'
+    add = ('        if not load_settings().get("check_for_updates", True):  # clear_lock can also run a full update\n'
            '            return bad(handler, "Updates are switched off: Shamash is updated for you after a check.", 403)  # Shamash\n')
+    t = t.replace('        if parsed.path != "/api/updates/clear_lock" and not load_settings().get("check_for_updates", True):\n', add, 1)
     if add not in t:
         t = t.replace("    # ── Self-update (POST) ──\n    " + guard, "    # ── Self-update (POST) ──\n    " + guard + add, 1)
     p.write_text(t, encoding="utf-8")

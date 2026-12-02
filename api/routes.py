@@ -24004,7 +24004,8 @@ def handle_post(handler, parsed) -> bool:
 
     # ── Self-update (POST) ──
     if parsed.path in ("/api/updates/apply", "/api/updates/force", "/api/updates/clear_lock"):
-        if parsed.path != "/api/updates/clear_lock" and not load_settings().get("check_for_updates", True):
+        if not load_settings().get("check_for_updates", True):  # clear_lock can also run a full update
+            return bad(handler, "Updates are switched off: Shamash is updated for you after a check.", 403)  # Shamash
             return bad(handler, "Updates are switched off: Shamash is updated for you after a check.", 403)  # Shamash
         from api.updates import confirmed_gateway_impact
 
