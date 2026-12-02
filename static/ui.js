@@ -14787,8 +14787,8 @@ function _updateCompareUrl(info){
 }
 function _updateWhatsNewTargets(data){
   const targets=[
-    {key:'webui',label:'WebUI',info:data&&data.webui},
-    {key:'agent',label:'Agent',info:data&&data.agent},
+    {key:'webui',label:'Screen',info:data&&data.webui},
+    {key:'agent',label:'Engine',info:data&&data.agent},
   ];
   return targets.map((target)=>({
     key:target.key,
@@ -15061,8 +15061,8 @@ function _renderUpdateWhatsNewLinks(data){
 }
 function _showUpdateBanner(data,recoveryGenerationAtCheck=null){
   const parts=[];
-  const webuiPart=_formatUpdateTargetStatus('WebUI',data.webui);
-  const agentPart=_formatUpdateTargetStatus('Agent',data.agent);
+  const webuiPart=_formatUpdateTargetStatus('Screen',data.webui);
+  const agentPart=_formatUpdateTargetStatus('Engine',data.agent);
   if(webuiPart) parts.push(webuiPart);
   if(agentPart) parts.push(agentPart);
   window._updateData=data;

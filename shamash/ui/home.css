@@ -193,7 +193,8 @@ html.sh-opts .composer-mobile-config-panel > #profileChipWrap .composer-profile-
    home.js measures the room above / below the box and sets --sh-menu-max (+ .sh-menu-down). */
 @media (min-width: 641px) {
   html.sh-home-on .composer-footer > .model-dropdown:not(.model-dropdown--floating),
-  html.sh-home-on .composer-footer > .ws-dropdown-footer { max-height: min(70vh, 640px, var(--sh-menu-max, 70vh)); overflow-y: auto; }
+  html.sh-home-on .composer-footer > .ws-dropdown-footer,
+  html.sh-home-on .composer-footer > .composer-reasoning-dropdown { max-height: min(70vh, 640px, var(--sh-menu-max, 70vh)); overflow-y: auto; }
   html.sh-home-on .composer-footer > .sh-menu-down:not(.model-dropdown--floating) { top: calc(100% + 4px); bottom: auto; box-shadow: 0 8px 24px rgba(0, 0, 0, .4); }
 }
 /* phones: the workspace menu is a little taller than the screen's 320px, so its last row

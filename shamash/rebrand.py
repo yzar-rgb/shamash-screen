@@ -381,6 +381,17 @@ def patch_update_labels():
         t = t.replace(f"{fn}('WebUI',", f"{fn}('Screen',").replace(f"{fn}('Agent',", f"{fn}('Engine',")
     t = t.replace("noGitParts.push('WebUI')", "noGitParts.push('Screen')").replace("noGitParts.push('Agent')", "noGitParts.push('Engine')")
     p.write_text(t, encoding="utf-8")
+    p = ROOT / "static" / "ui.js"   # the update banner and its "What's new" links
+    t = p.read_text(encoding="utf-8")
+    t = t.replace("{key:'webui',label:'WebUI',", "{key:'webui',label:'Screen',").replace("{key:'agent',label:'Agent',", "{key:'agent',label:'Engine',")
+    t = t.replace("_formatUpdateTargetStatus('WebUI',", "_formatUpdateTargetStatus('Screen',").replace("_formatUpdateTargetStatus('Agent',", "_formatUpdateTargetStatus('Engine',")
+    p.write_text(t, encoding="utf-8")
+    p = ROOT / "static" / "i18n.js"   # English Preferences wording (the first, English block only)
+    t = p.read_text(encoding="utf-8")
+    t = t.replace("settings_label_ignore_agent_updates: 'Ignore Agent updates',", "settings_label_ignore_agent_updates: 'Ignore engine updates',", 1)
+    t = t.replace("'Show a banner when newer versions of the WebUI or Agent are available. Runs a background git fetch periodically.'",
+                  "'Show a banner when a newer Shamash screen or engine is available. Checks in the background now and then.'", 1)
+    p.write_text(t, encoding="utf-8")
     p = ROOT / "api" / "updates.py"
     t = p.read_text(encoding="utf-8")
     t = t.replace("(('webui', 'WebUI'), ('agent', 'Agent'))", "(('webui', 'Screen'), ('agent', 'Engine'))")

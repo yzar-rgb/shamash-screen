@@ -394,6 +394,13 @@
     document.documentElement.classList.toggle('sh-home-side', !below && wide.matches);
   }
 
+  // The Home opens at the top, so the greeting shows (a new chat scrolls the message area to its end).
+  function toTop() {
+    var m = $('messages');
+    if (m && m.scrollTop) m.scrollTop = 0;
+  }
+  document.addEventListener('shamash:home', function () { [0, 80, 300, 700].forEach(function (ms) { setTimeout(function () { if (document.documentElement.classList.contains('sh-home-on')) toTop(); }, ms); }); });
+
   // Is the Home (empty chat) showing?
   function syncOn() {
     var es = $('emptyState');
@@ -401,6 +408,7 @@
     var was = document.documentElement.classList.contains('sh-home-on');
     document.documentElement.classList.toggle('sh-home-on', on);
     if (on && !was) { expanded = {}; render(); load(false); }
+    if (on) toTop();
     fitMenus();
   }
 
@@ -408,7 +416,7 @@
   // The screen opens the model / workspace menus upward from the message box, sized for a box at the
   // bottom. On the Home the box sits mid-screen, so the menu could run under the title bar. Cap it to
   // the room above the box (it scrolls inside), or open it downward when there is more room below.
-  var MENUS = ['composerModelDropdown', 'composerWsDropdown'];
+  var MENUS = ['composerModelDropdown', 'composerWsDropdown', 'composerReasoningDropdown'];
   function fitMenus() {
     var root = document.documentElement;
     var on = root.classList.contains('sh-home-on') && (window.innerWidth || 0) > 640;

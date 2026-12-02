@@ -152,7 +152,7 @@
       go('chat', { fromRailClick: true });
     } else if (collapsed()) {
       try { expandSidebar(); } catch (_) {}
-    } else if (activeSection() === 'chats') {
+    } else if (activeSection() === 'chats' && chatsMode) {
       go('chat', { fromRailClick: true }); // same as the old strip: a second click folds the list away
       later(sync); return;
     }
@@ -589,6 +589,8 @@
   var SKIP = { SCRIPT: 1, STYLE: 1, TEXTAREA: 1, INPUT: 1, SELECT: 1, OPTION: 1 };
   function cleanText(s) {
     if (!/hermes/i.test(s)) return s;
+    // a web address shown as text: show plain words instead of a mangled address (the link itself is unchanged)
+    if (/^\s*https?:\/\/\S*hermes\S*\s*$/i.test(s)) return 'engine docs ↗';
     for (var i = 0; i < WORDS.length; i++) s = s.replace(WORDS[i][0], WORDS[i][1]);
     return s;
   }
@@ -642,6 +644,9 @@
     // Tabs hidden/shown in Preferences, or add-ons adding strip buttons.
     var rail = q('.rail');
     if (rail) new MutationObserver(function () { syncSoon(); }).observe(rail, { attributes: true, subtree: true, attributeFilter: ['class', 'style', 'hidden'] });
+    // The Home (empty chat) appearing or going away changes which section is lit (Home vs Chats).
+    var es = byId('emptyState');
+    if (es) new MutationObserver(syncSoon).observe(es, { attributes: true, attributeFilter: ['style', 'class'] });
   }
   function onGlobalClick(e) {
     if (moreMenu && !moreMenu.hidden && !moreMenu.contains(e.target) && !(e.target.closest && e.target.closest('[data-sh-section="more"]'))) closeMore();
@@ -656,7 +661,8 @@
     wrapSwitchSettings();
     wrapSettingsSearch();
     buildSettings();
-    ['settingsPanePlugins', 'settingsPaneExtensions', 'settingsPaneProviders'].forEach(watchPane);
+    // also Brain > Skills (the list and the open skill), where the engine's own bundled manual shows its name
+    ['settingsPanePlugins', 'settingsPaneExtensions', 'settingsPaneProviders', 'panelSkills', 'mainSkills'].forEach(watchPane);
     watchShell();
     D.addEventListener('click', onGlobalClick, true);
     D.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeMore(); });
