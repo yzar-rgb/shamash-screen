@@ -46,13 +46,6 @@ body.sh-layout .rail > .nav-tab:not([data-panel="settings"]) { display: none !im
 .sh-adv-fold[hidden] { display: none !important; }
 .sh-flash { animation: sh-flash 1.6s ease; border-radius: 8px; }
 @keyframes sh-flash { 0%, 40% { box-shadow: 0 0 0 2px var(--accent); } 100% { box-shadow: 0 0 0 2px transparent; } }
-.sh-mac-body { display: flex; flex-direction: column; gap: 12px; margin-top: 14px; max-width: 640px; }
-.sh-mac-card { display: flex; gap: 14px; align-items: flex-start; padding: 16px; border: 1px solid var(--border2, var(--border)); border-radius: 10px; background: var(--input-bg); }
-.sh-mac-card > svg { color: var(--accent); flex-shrink: 0; margin-top: 1px; }
-.sh-mac-h { font-size: 13.5px; font-weight: 650; color: var(--text); margin-bottom: 4px; }
-.sh-mac-card p { margin: 0 0 6px; font-size: 12.5px; line-height: 1.5; color: var(--muted); }
-.sh-mac-card p:last-child { margin-bottom: 0; }
-.sh-mac-tip { color: var(--text) !important; opacity: .85; }
 
 /* ---------- phone: bottom tab bar ---------- */
 .sh-tabbar { display: none; }

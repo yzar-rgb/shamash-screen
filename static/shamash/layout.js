@@ -46,7 +46,6 @@
     doc: '<path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4"/>',
     grid: '<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/>',
     gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 15H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 9 4.6V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1A1.7 1.7 0 0 0 19.4 9H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 2z"/>',
-    mac: '<rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M8 20h8M12 16v4"/>',
     lock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
     chevron: '<path d="m9 6 6 6-6 6"/>',
     ext: '<path d="M14 3h7v7"/><path d="M10 14 21 3"/><path d="M21 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5"/>',
@@ -119,7 +118,17 @@
     if (typeof window.switchPanel !== 'function') return;
     try { var r = window.switchPanel(panel, opts || {}); if (r && r.catch) r.catch(function () {}); } catch (_) {}
   }
+  // The section just tapped stays lit while the screen catches up, so the highlight never passes
+  // through another section on the way (e.g. Home lighting up for a moment on the way to Chats).
+  var intent = null, intentTimer = 0;
+  function setIntent(id) {
+    intent = id;
+    clearTimeout(intentTimer);
+    intentTimer = setTimeout(guard(function () { intent = null; sync(); }), 450);
+    sync();
+  }
   function activeSection() {
+    if (intent !== null) return intent;
     var p = curPanel();
     if (p !== 'chat') chatsMode = false;
     if (p === 'chat') {
@@ -135,6 +144,7 @@
   function goHome() {
     closeMore();
     chatsMode = false;
+    setIntent('home');
     if (curPanel() !== 'chat') go('chat');
     if (!isDesktop() && typeof closeMobileSidebar === 'function') { try { closeMobileSidebar(); } catch (_) {} }
     var nb = byId('btnNewChat');
@@ -147,8 +157,10 @@
     var p = curPanel();
     if (!isDesktop()) {
       if (p === 'chat' && drawerOpen()) { try { closeMobileSidebar(); } catch (_) {} }
-      else go('chat', { fromRailClick: true });
+      else { setIntent('chats'); go('chat', { fromRailClick: true }); }
     } else if (p !== 'chat') {
+      chatsMode = true;
+      setIntent('chats');
       go('chat', { fromRailClick: true });
     } else if (collapsed()) {
       try { expandSidebar(); } catch (_) {}
@@ -174,7 +186,7 @@
       later(sync); return;
     }
     var target = defaultPanel(sec);
-    if (target) go(target, { fromRailClick: true });
+    if (target) { setIntent(sec.id); go(target, { fromRailClick: true }); }
     later(sync);
   }
   function openPanel(panel) {
@@ -349,6 +361,10 @@
     if (typeof orig !== 'function' || orig.__shWrapped) return;
     var wrapped = function () {
       var r = orig.apply(this, arguments);
+      // The screen sets the new panel (and opens the phone drawer) before its first wait, so the
+      // highlight and the section pills can follow in the same frame. Waiting made them lag behind
+      // the tap and pushed the page down a moment later (Joseph, Dec 2: "the menu is glitchy").
+      guard(sync)();
       syncSoon();
       if (r && typeof r.then === 'function') r.then(syncSoon, syncSoon);
       return r;
@@ -385,11 +401,11 @@
 
   // ---------------------------------------------------------------- Settings: everyday first, then Advanced
   var ADVANCED = ['providers', 'plugins', 'extensions', 'system', 'help'];
-  var advFold = null, advToggle = null, signinItem = null, macItem = null, macPane = null;
+  var advFold = null, advToggle = null, signinItem = null;
   var signinMode = false;
-  // Our own entries (Sign-in & passkeys, Your Mac) are not upstream sections. Remember which one is
-  // open, and on which upstream section it sits, so reopening Settings comes back to it (B6).
-  var shActive = null; // { id: 'signin' | 'mac', base: '<upstream section>' }
+  // Our own entry (Sign-in & passkeys) is not an upstream section. Remember when it is open, and
+  // on which upstream section it sits, so reopening Settings comes back to it (B6).
+  var shActive = null; // { id: 'signin', base: 'system' }
 
   function menuItem(id, label, icon) {
     var b = el('button', 'side-menu-item sh-menu-item', svg(icon, 16) + '<span></span>');
@@ -431,38 +447,6 @@
       }), 80);
     }
   }
-  function showMac() {
-    buildMacPane();
-    qa('#mainSettings .settings-pane').forEach(function (p) { p.classList.remove('active'); });
-    if (macPane) macPane.classList.add('active');
-    markMenu('mac');
-  }
-  function openMac() {
-    ensureSettings();
-    var cur = (typeof _currentSettingsSection !== 'undefined' && _currentSettingsSection) || 'conversation';
-    shActive = { id: 'mac', base: cur };
-    showMac();
-    try { if (typeof _closeMobileSidebarAfterPanelSelection === 'function') _closeMobileSidebarAfterPanelSelection(); } catch (_) {}
-  }
-  function buildMacPane() {
-    if (macPane && macPane.isConnected) return;
-    var host = q('#mainSettings .settings-main');
-    if (!host) return;
-    macPane = el('div', 'settings-pane sh-mac-pane');
-    macPane.id = 'settingsPaneShamashMac';
-    macPane.innerHTML =
-      '<div class="settings-section-head"><div>' +
-      '<div class="settings-section-title">Your Mac</div>' +
-      '<div class="settings-section-meta">How Shamash works on your Mac.</div></div></div>' +
-      '<div class="sh-mac-body">' +
-      '<div class="sh-mac-card">' + svg('mac', 20) + '<div><div class="sh-mac-h">Clicks on your Mac</div>' +
-      '<p>When you ask for something on your Mac, Shamash can open apps and do the clicks and typing for you. You can watch it happen on the Mac screen.</p></div></div>' +
-      '<div class="sh-mac-card">' + svg('bolt', 20) + '<div><div class="sh-mac-h">Your Mac must be awake</div>' +
-      '<p>Mac steps only run while the Mac is on and awake. If it is asleep or shut, those steps cannot run until you wake it.</p>' +
-      '<p class="sh-mac-tip">Tip: plug the Mac in, and in System Settings &gt; Battery turn on "Prevent automatic sleeping when the display is off".</p></div></div>' +
-      '</div>';
-    host.appendChild(macPane);
-  }
   function wrapSwitchSettings() {
     var orig = window.switchSettingsSection;
     if (typeof orig !== 'function' || orig.__shWrapped) return;
@@ -475,11 +459,9 @@
       try {
         if (curPanel() !== 'settings') return r; // only remembered for later: nothing on screen changed
         if (shActive && reentry) {
-          if (shActive.id === 'mac') showMac();
-          else markMenu(shActive.id);
-          return r; // our entries sit outside Advanced: leave the fold as it is
+          markMenu(shActive.id);
+          return r; // our entry sits outside Advanced: leave the fold as it is
         }
-        if (macPane) macPane.classList.remove('active');
         if (!signinMode) qa('#settingsMenu [data-sh-settings]').forEach(function (it) { it.classList.remove('active'); });
         var sec = (typeof _currentSettingsSection !== 'undefined' && _currentSettingsSection) || name;
         if (ADVANCED.indexOf(sec) !== -1 && advFold && advFold.hidden && !signinMode) setAdvOpen(true);
@@ -489,12 +471,10 @@
     wrapped.__shWrapped = true;
     window.switchSettingsSection = wrapped;
   }
-  // Settings search knows only the upstream panes: add our two entries to its list (B7).
+  // Settings search knows only the upstream panes: add our entry to its list (B7).
   var SEARCH_ENTRIES = [
     { id: 'signin', section: 'Sign-in & passkeys', label: 'Password and passkeys',
-      words: 'sign in signin login log in password passkey passkeys passwordless lock security access' },
-    { id: 'mac', section: 'Your Mac', label: 'Clicks on your Mac, keeping it awake',
-      words: 'mac macbook computer clicks typing apps awake sleep battery prevent automatic sleeping' }
+      words: 'sign in signin login log in password passkey passkeys passwordless lock security access' }
   ];
   function wrapSettingsSearch() {
     var origCollect = window._collectSettingsIndex;
@@ -531,7 +511,6 @@
     if (typeof origNav === 'function' && !origNav.__shWrapped) {
       var nav = function (entry) {
         if (entry && entry.shamashEntry === 'signin') return openSignin(entry.el);
-        if (entry && entry.shamashEntry === 'mac') return openMac();
         return origNav.apply(this, arguments);
       };
       nav.__shWrapped = true;
@@ -548,9 +527,7 @@
     menu.setAttribute('data-sh', '1');
     signinItem = menuItem('signin', 'Sign-in & passkeys', 'lock');
     signinItem.addEventListener('click', guard(function (e) { e.preventDefault(); openSignin(); }));
-    macItem = menuItem('mac', 'Your Mac', 'mac');
-    macItem.addEventListener('click', guard(function (e) { e.preventDefault(); openMac(); }));
-    var everyday = [items.appearance, signinItem, macItem, items.conversation, items.preferences];
+    var everyday = [items.appearance, signinItem, items.conversation, items.preferences];
     everyday.forEach(function (it) { if (it) menu.appendChild(it); });
     // Anything we don't know about stays in the everyday list, after Preferences.
     qa(':scope > .side-menu-item', menu).forEach(function (it) {

@@ -374,6 +374,11 @@ def patch_login_page():
 
 
 
+UPDATE_DESC = ("Leave this off. Shamash is updated for you, only after each new version is checked. "
+               "On = shows updates from the original open-source project, which nobody has checked.")
+UPDATE_DESC_JS = "'" + UPDATE_DESC.replace("'", "\\'") + "'"
+
+
 def patch_update_labels():
     """Update banner and 'What's new' say Screen / Engine, not WebUI / Agent."""
     p = ROOT / "static" / "panels.js"
@@ -391,8 +396,22 @@ def patch_update_labels():
     t = p.read_text(encoding="utf-8")
     if "'Ignore engine updates'" not in t:   # only once, only English (the first block)
         t = t.replace("settings_label_ignore_agent_updates: 'Ignore Agent updates',", "settings_label_ignore_agent_updates: 'Ignore engine updates',", 1)
-    t = t.replace("'Show a banner when newer versions of the WebUI or Agent are available. Runs a background git fetch periodically.'",
-                  "'Show a banner when a newer Shamash screen or engine is available. Checks in the background now and then.'", 1)
+    for old in ("'Show a banner when newer versions of the WebUI or Agent are available. Runs a background git fetch periodically.'",
+                "'Show a banner when a newer Shamash screen or engine is available. Checks in the background now and then.'"):
+        t = t.replace(old, UPDATE_DESC_JS, 1)
+    t = t.replace("settings_label_check_updates: 'Check for updates',", "settings_label_check_updates: 'Show update banner',", 1)
+    p.write_text(t, encoding="utf-8")
+    # Updates come only from our own forks, after a check (Joseph, Dec 2): the banner is OFF by default,
+    # because the forks still carry the original project's release tags (untested code).
+    p = ROOT / "api" / "config.py"
+    t = p.read_text(encoding="utf-8")
+    t = t.replace('"check_for_updates": True,  # check if webui/agent repos are behind upstream',
+                  '"check_for_updates": False,  # Shamash: off; updates come from our forks after a check', 1)
+    p.write_text(t, encoding="utf-8")
+    p = ROOT / "static" / "index.html"
+    t = p.read_text(encoding="utf-8")
+    t = t.replace('data-i18n="settings_label_check_updates">Check for updates<', 'data-i18n="settings_label_check_updates">Show update banner<', 1)
+    t = re.sub(r'(data-i18n="settings_desc_check_updates">)[^<]*<', lambda m: m.group(1) + UPDATE_DESC + "<", t, count=1)
     p.write_text(t, encoding="utf-8")
     p = ROOT / "api" / "updates.py"
     t = p.read_text(encoding="utf-8")
