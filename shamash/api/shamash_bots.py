@@ -136,7 +136,7 @@ def _notes(home: Path, job_id: str) -> list:
         return []
     d = home / "cron" / "output" / job_id
     try:
-        files = sorted((p for p in d.iterdir() if p.suffix == ".md"), key=lambda p: p.name, reverse=True)[:_MAX_NOTES]
+        files = sorted((p for p in d.iterdir() if p.suffix == ".md" and not p.is_symlink()), key=lambda p: p.name, reverse=True)[:_MAX_NOTES]
     except OSError:
         return []
     out = []
@@ -233,6 +233,7 @@ def _bots() -> dict:
                 "last_status": job.get("last_status"),
                 "result": _result_words(job, state, marker, notes[0] if notes else None),
                 "failure_streak": int(job.get("failure_streak") or 0),
+                "bot_resumed_at": job.get("bot_resumed_at"),
                 "self_paused": bool(marker),
                 "self_paused_reason": str((marker or {}).get("reason") or ""),
                 "self_paused_at": (marker or {}).get("at"),

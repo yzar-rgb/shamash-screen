@@ -804,7 +804,10 @@
   function applyBotRules() {
     eachRoutine(function (b, r) {
       if (!b.active_profile || !r.on || !r.id || botsAutoPaused[r.id]) return;
-      if (!(r.self_paused || Number(r.failure_streak || 0) >= 3)) return;
+      // 3 failures in a row SINCE Joseph last switched it on (the engine keeps its count across a resume)
+      var since = Date.parse(r.bot_resumed_at || '') || 0, last = Date.parse(r.last_run_at || '') || 0;
+      var failing = Number(r.failure_streak || 0) >= 3 && (!since || last > since);
+      if (!(r.self_paused || failing)) return;
       botsAutoPaused[r.id] = 1;
       postJob('/api/crons/pause', { job_id: r.id, reason: 'Paused after 3 failed runs' }).then(function () {
         r.on = false; r.paused_reason = 'Paused after 3 failed runs';
@@ -829,6 +832,9 @@
     if (!fresh.length) return;
     fresh.sort(function (a, b) { return a.at - b.at; });
     if (pageKind !== 'bots' && !fromPage) markBotsDot(true);
+    if (D.hidden && typeof window.sendBrowserNotification === 'function') {
+      try { window.sendBrowserNotification('Shamash', fresh.slice(-3).map(function (f) { return f.text.split('\n')[0]; }).join('\n')); } catch (_) {}
+    }
     fresh.slice(-3).forEach(function (f, i) {
       setTimeout(function () {
         try { if (typeof showToast === 'function') showToast(f.text.split('\n').filter(Boolean).slice(0, 4).join('  ·  '), 9000); } catch (_) {}
@@ -919,7 +925,9 @@
       var p;
       if (turnOn) {
         // a routine that paused itself reads this stamp and clears its pause marker on its next run
-        p = (r.self_paused ? postJob('/api/crons/update', { job_id: r.id, bot_resumed_at: new Date().toISOString() }) : Promise.resolve())
+        // every switch-on is stamped: the failure rule then counts only failures after this tap
+        r.bot_resumed_at = new Date().toISOString();
+        p = postJob('/api/crons/update', { job_id: r.id, bot_resumed_at: r.bot_resumed_at })
           .then(function () { return postJob('/api/crons/resume', { job_id: r.id }); });
         delete botsAutoPaused[r.id];
       } else {
@@ -941,7 +949,8 @@
     if (typeof window.showToast === 'function' && !window.showToast.__shWrapped2) {
       var orig = window.showToast;
       var w = function (msg) {
-        if (typeof msg === 'string' && BOTRE.test(msg)) return;
+        // only the generic "job finished" notice for a bot routine; errors (e.g. a failed pause) still show
+        if (typeof msg === 'string' && BOTRE.test(msg) && !/(could not|couldn|fail|error)/i.test(msg)) return;
         return orig.apply(this, arguments);
       };
       w.__shWrapped2 = true;
