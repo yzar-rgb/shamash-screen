@@ -1212,7 +1212,7 @@
         var cur = null;
         try { cur = (S && S.session && S.session.session_id) || null; } catch (_) {}
         var r = ls.apply(this, arguments);
-        try { if (pageKind && sid && sid !== cur) closePage(); } catch (_) {}
+        try { if (pageKind && sid) closePage(); } catch (_) {}
         return r;
       };
       w3.__shWrapped2 = true;
@@ -1312,7 +1312,7 @@
   // Only files the screen's own file route already serves get a card (the chat's folder, Shamash's
   // own folder, /tmp, or a MEDIA: line in the reply); nothing new is opened up. MEDIA: lines keep
   // working as before (the screen draws those itself).
-  var FILE_EXTS = 'pdf|png|jpe?g|gif|webp|docx|xlsx|pptx|mp4|mp3|csv|txt|md|html';
+  var FILE_EXTS = 'pdf|png|jpe?g|gif|webp|docx|xlsx|pptx|mp4|mp3|csv|html';   // not txt/md: hub pages are named in replies all the time
   var PATH_IN_TEXT = new RegExp('(^|[\\s(\\[\'"\u201c\u2018:*])((?:~|/)(?:[^\\s`\'"<>()\\[\\]|*]+/)*[^\\s`\'"<>()\\[\\]|*/]+\\.(?:' + FILE_EXTS + '))(?=$|[\\s)\\]\'"\u201d\u2019,;:!?*]|\\.(?:\\s|$))', 'gi');
   var PATH_WHOLE = new RegExp('^(?:~|/)[^\\n`<>|*]*\\.(?:' + FILE_EXTS + ')$', 'i');
   var fileOk = {};   // path -> true | false | promise
@@ -1415,7 +1415,7 @@
     q('.sh-file-name', card).title = p;
     q('.sh-file-kind', card).textContent = KIND_WORD[ext] || ext.toUpperCase();
     var acts = q('.sh-file-actions', card);
-    if (kind === 'pdf' || kind === 'image' || ext === 'txt' || ext === 'md') {
+    if (kind === 'pdf' || kind === 'image') {
       var op = el('a', 'sh-file-btn sh-file-open', '<span>Open</span>');
       op.href = mediaUrl(p, '&inline=1'); op.target = '_blank'; op.rel = 'noopener';
       acts.appendChild(op);
@@ -1499,6 +1499,7 @@
       if (!card.isConnected) return;
       var list = q('.sh-ff-list', card);
       var files = (d && d.files) || [];
+      if (d && d.not_current) { list.innerHTML = '<div class="sh-ff-note">Files open from the chat\'s current folder. Pick this folder for a chat (+ menu, This chat\'s folder) to see its files here.</div>'; return; }
       if (!files.length) { list.innerHTML = '<div class="sh-ff-note">No PDFs, pictures or documents in this folder yet.</div>'; return; }
       list.innerHTML = '';
       files.forEach(function (f) {

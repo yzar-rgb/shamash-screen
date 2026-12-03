@@ -131,6 +131,15 @@ def _files(folder: str) -> dict:
         return {"files": [], "error": "bad folder"}
     if not folder or str(root) not in _known_folders() or not root.is_dir():
         return {"files": [], "error": "not a known folder"}
+    # The screen's file route serves only the chat's current folder, so only that one gets a list
+    # (other folders: a note, never a list of links that would all be refused).
+    try:
+        from api.workspace import get_last_workspace
+        cur = str(Path(get_last_workspace()).expanduser().resolve())
+    except Exception:
+        cur = ""
+    if str(root) != cur:
+        return {"files": [], "root": str(root), "not_current": True}
     found, seen, t0 = [], 0, time.time()
     base_depth = len(root.parts)
     for dirpath, dirnames, filenames in os.walk(root):
@@ -142,7 +151,9 @@ def _files(folder: str) -> dict:
                 continue
             fp = Path(dirpath) / fn
             try:
-                st = fp.stat()
+                if fp.is_symlink():
+                    continue
+                st = fp.lstat()
             except OSError:
                 continue
             found.append((st.st_mtime, st.st_size, fp))

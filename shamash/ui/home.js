@@ -137,8 +137,44 @@
     if (/^[a-z0-9._\/-]+$/.test(s) && /-/.test(s)) {   // a raw id before the list loads: "claude-opus-5-5"
       s = s.split('/').pop().replace(/-/g, ' ').replace(/\b[a-z]/g, function (c) { return c.toUpperCase(); });
     }
-    s = s.replace(/^claude[\s-]+/i, '').replace(/(\d) (\d)(?!\d)/g, '$1.$2');
-    return s || 'Model';
+    return shortName(s) || 'Model';
+  }
+  // "Claude Opus 5 5" / "claude-opus-5-5[1m]" -> "Opus 5.5" (the model list itself keeps its own names)
+  function shortName(s) {
+    s = String(s || '').trim().replace(/\[[^\]]*\]\s*$/, '').trim();
+    if (/^[a-z0-9._\/-]+$/.test(s) && /-/.test(s)) s = s.split('/').pop().replace(/-/g, ' ').replace(/\b[a-z]/g, function (c) { return c.toUpperCase(); });
+    return s.replace(/^claude[\s-]+/i, '').replace(/(\d) (\d)(?!\d)/g, '$1.$2');
+  }
+  function tidyChip(id) {
+    var e = $(id);
+    if (!e || e.__shTidy) return;
+    e.__shTidy = true;
+    var fix = function () {
+      var target = e.children.length ? null : e;   // only plain-text chips
+      if (!target) return;
+      var s = shortName(target.textContent);
+      if (s && s !== target.textContent) target.textContent = s;
+    };
+    fix();
+    if (window.MutationObserver) new MutationObserver(fix).observe(e, { childList: true, characterData: true, subtree: true });
+  }
+  // One tap on the model button opens the model list straight away (Claude's picker); folder,
+  // reasoning and profile stay in the same panel behind it.
+  function wrapModelButton() {
+    var orig = window.toggleMobileComposerConfig;
+    if (typeof orig !== 'function' || orig.__shWrapped2) return;
+    var w = function () {
+      var r = orig.apply(this, arguments);
+      try {
+        var panel = $('composerMobileConfigPanel'), dd = $('composerModelDropdown');
+        if (panel && panel.classList.contains('open') && dd && !dd.classList.contains('open') && typeof window.toggleModelDropdown === 'function') {
+          (window.requestAnimationFrame || setTimeout)(function () { try { var p2 = window.toggleModelDropdown(); if (p2 && p2.catch) p2.catch(function () {}); } catch (_) {} });
+        }
+      } catch (_) {}
+      return r;
+    };
+    w.__shWrapped2 = true;
+    window.toggleMobileComposerConfig = w;
   }
   function syncModelLabel() {
     var lab = document.querySelector('#composerMobileConfigBtn .sh-opts-label');
@@ -162,6 +198,9 @@
     }
     placeModelBtn();
     syncModelLabel();
+    tidyChip('composerMobileModelLabel');
+    tidyChip('settingsModelChip');
+    wrapModelButton();
     moveProfile();
     var left = document.querySelector('.composer-left');
     if (left && !left._shObserved) {
