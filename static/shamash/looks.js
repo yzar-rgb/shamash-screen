@@ -94,9 +94,23 @@
   function pick(value) {
     if (typeof window._pickSkin !== 'function') return;
     window._pickSkin(value);
-    if (value === 'auto' && typeof window._pickTheme === 'function' && localStorage.getItem('hermes-theme') !== 'system') window._pickTheme('system');
+    if (value === 'auto' && !window._pickSkin.__shWrapped2 && typeof window._pickTheme === 'function' && localStorage.getItem('hermes-theme') !== 'system') window._pickTheme('system');
   }
   window.ShamashLooks = { list: LOOKS, pick: pick };
+  // Auto picked from the Settings grid too (upstream _pickSkin): also follow the device
+  function wrapPickSkin() {
+    var orig = window._pickSkin;
+    if (typeof orig !== 'function' || orig.__shWrapped2) return;
+    var w = function (name) {
+      var r = orig.apply(this, arguments);
+      try { if (name === 'auto' && typeof window._pickTheme === 'function' && localStorage.getItem('hermes-theme') !== 'system') window._pickTheme('system'); } catch (_) {}
+      return r;
+    };
+    w.__shWrapped2 = true;
+    window._pickSkin = w;
+  }
+  wrapPickSkin();
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wrapPickSkin, { once: true });
 
   function register() {
     if (typeof window.registerHermesSkin !== 'function') return false;

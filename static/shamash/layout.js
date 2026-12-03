@@ -8,7 +8,8 @@
 //   Settings:  General, Voice, Usage, Sign-in & privacy, Mac, then one closed Advanced fold.
 //   Retired (Joseph's yes, Dec 2 8:33 PM): Board, Task list tab, old chat-kind switches, gateway
 //              status, update settings, assistant-name setting: hidden, code stays.
-//              Undo for all of it: localStorage 'shamash-layout-retired-show' = '1' shows them again.
+//              Undo for all of it: localStorage 'shamash-layout-retired-show' = '1' shows the retired
+//              settings again and puts Board + Task list under More tools in the account menu.
 (function () {
   'use strict';
   if (window.__shamashLayout) return;
@@ -384,7 +385,17 @@
       tools.appendChild(menuItem('ext', label, '', function () { try { src.click(); } catch (_) {} }));
     });
     m.appendChild(tools);
+    if (D.documentElement.classList.contains('sh-show-retired')) {
+      tools.appendChild(menuItem('grid', 'Board (retired)', '', function () { openPanel('kanban'); }));
+      tools.appendChild(menuItem('doc', 'Task list (retired)', '', function () { openPanel('todos'); }));
+    }
+    m.appendChild(menuItem('sliders', 'Advanced settings', 'Providers, plugins, system and more', function () { openSettingsAdvanced(); }));
     m.appendChild(menuItem('help', 'Help & about', '', function () { openSettingsPage('help'); }));
+  }
+  function openSettingsAdvanced() {
+    openSettingsPage(shActive || store('settings-page') || 'general');
+    setAdvOpen(true, true);
+    setTimeout(guard(function () { if (advToggle) advToggle.scrollIntoView({ block: 'start', behavior: 'smooth' }); }), 120);
   }
   function railActionSources() {
     // Buttons other add-ons put on the strip (no panel of their own): listed under More tools.
@@ -440,6 +451,7 @@
       }
     }
     renderMacPage();
+    renderConnections();
   }
 
   // ---------------------------------------------------------------- Sites page
@@ -510,15 +522,15 @@
     { id: 'voice', label: 'Voice', icon: 'mic', meta: 'Read replies aloud, hands-free and dictation.',
       fields: ['settingsTtsEnabled', 'settingsTtsAutoRead', 'settingsVoiceModeEnabled', 'settingsTtsEngine', 'settingsTtsVoice',
         'settingsTtsRate', 'settingsTtsPitch', 'settingsDictationAppend', 'settingsRawAudio'] },
-    { id: 'usage', label: 'Usage', icon: 'chart', meta: 'How much of your plan Shamash uses.',
+    { id: 'usage', label: 'Usage', icon: 'chart', meta: 'What the screen shows about plan use and reply size.',
       fields: ['settingsShowQuotaChip', 'settingsQuotaChipWindow', 'settingsShowTokenUsage', 'settingsSyncInsights'] },
     { id: 'signin', label: 'Sign-in & privacy', icon: 'lock', meta: 'Password, passkeys and what replies may show.',
-      fields: ['settingsPassword', 'passkeysSettingsBlock', 'settingsApiRedact', 'btnShutdownServer'] },
-    { id: 'mac', label: 'Mac', icon: 'laptop', meta: 'Shamash working on your Mac.', fields: [] }
+      fields: ['settingsPassword', 'settingsAuthDisabledWarning', 'btnDisableAuth', 'btnSignOut', 'passkeysSettingsBlock', 'settingsApiRedact', 'btnShutdownServer'] },
+    { id: 'mac', label: 'Mac', icon: 'laptop', meta: 'Shamash working on your Mac.', fields: [] },
+    { id: 'connections', label: 'Connections', icon: 'plug', meta: 'Tools Shamash can use: your Mac, your Chrome, the cloud browser and more.',
+      fields: ['mcpServerList', 'mcpToolList'] }
   ];
   var ADV_PAGES = [   // inside the Advanced fold, in this order
-    { id: 'connections', label: 'Connections', icon: 'plug', meta: 'Tools Shamash can use: your Mac, your Chrome, the cloud browser and more.',
-      fields: ['mcpServerList', 'mcpToolList'] },
     { up: 'appearance', label: 'Chat display' },
     { up: 'preferences', label: 'More options' },
     { up: 'conversation', label: 'This conversation' },
@@ -536,8 +548,12 @@
   function fieldOf(id) {
     var c = byId(id);
     if (!c) return null;
-    return c.classList && c.classList.contains('settings-field') ? c : (c.closest('.settings-field') || null);
+    if (c.classList && c.classList.contains('settings-field')) return c;
+    var f = c.closest('.settings-field');
+    if (f) return f;
+    return LOOSE[id] ? c : null;   // sign-in buttons and the no-sign-in warning sit outside any field
   }
+  var LOOSE = { settingsAuthDisabledWarning: 1, btnDisableAuth: 1, btnSignOut: 1 };
   var shPane = {}, shItem = {}, advFold = null, advToggle = null, shActive = null, building = false;
 
   function settingsMain() { var p = byId('settingsPaneAppearance'); return p ? p.parentNode : null; }
@@ -589,10 +605,10 @@
     var themeField = fieldOf('themePickerGrid');
     if (themeField) { var tl = q('label', themeField); if (tl) { tl.removeAttribute('data-i18n'); tl.textContent = 'Light or dark (used by Auto and the other skins)'; } }
     PAGES.forEach(function (pg) { menu.appendChild(shItem[pg.id]); });
-    advToggle = el('button', 'side-menu-item sh-adv-toggle', svg('chevron', 14) + '<span>Advanced</span><span class="sh-adv-hint">Connections, chat display, providers, plugins, system</span>');
+    advToggle = el('button', 'side-menu-item sh-adv-toggle', svg('chevron', 14) + '<span>Advanced</span><span class="sh-adv-hint">Chat display, providers, plugins, system</span>');
     advToggle.type = 'button';
     advToggle.setAttribute('aria-controls', 'shSettingsAdvanced');
-    advToggle.addEventListener('click', guard(function (e) { e.preventDefault(); setAdvOpen(advFold.hidden); }));
+    advToggle.addEventListener('click', guard(function (e) { e.preventDefault(); setAdvOpen(advFold.hidden, true); }));
     advFold = el('div', 'sh-adv-fold');
     advFold.id = 'shSettingsAdvanced';
     advFold.setAttribute('role', 'group');
@@ -613,14 +629,18 @@
       var t = pane && q('.settings-section-title', pane);
       if (t) { t.removeAttribute('data-i18n'); t.textContent = pg.label; }
     });
-    setAdvOpen(false);
+    setAdvOpen(store('adv-open') === '1');
     renderMacPage();
+    renderConnections();
+    plainSettingsWords();
+    addPasswordSave();
     building = false;
     // Settings may already be open (e.g. reopened on a remembered section): show our General
     if (curPanel() === 'settings' && !shActive) openSettingsPage(store('settings-page') || 'general');
   }
-  function setAdvOpen(open) {
+  function setAdvOpen(open, remember) {
     if (!advFold || !advToggle) return;
+    if (remember) store('adv-open', open ? '1' : '0');
     advFold.hidden = !open;
     advToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
     advToggle.classList.toggle('open', open);
@@ -656,9 +676,9 @@
     shActive = id;
     store('settings-page', id);
     markMenu(id);
-    setAdvOpen(ADV_PAGES.some(function (p) { return p.id === id; }));
+    if (ADV_PAGES.some(function (p) { return p.id === id; })) setAdvOpen(true);
     var ms = byId('mainSettings'); if (ms) ms.scrollTop = 0;
-    if (id === 'connections' && typeof loadMcpServers === 'function') { try { loadMcpServers(); } catch (_) {} }
+    if (id === 'connections') { refreshStatus(); if (typeof loadMcpServers === 'function') { try { loadMcpServers(); } catch (_) {} } }
     if (id === 'mac') refreshStatus();
   }
   function wrapSwitchSettings() {
@@ -690,6 +710,10 @@
         var index = origCollect.apply(this, arguments);
         try {
           if (Array.isArray(index)) {
+            for (var k = index.length - 1; k >= 0; k--) {
+              var en0 = index[k], e0 = en0 && en0.el;
+              if (e0 && !en0.shamashPage && e0.closest && e0.closest('.sh-pane')) index.splice(k, 1);
+            }
             Object.keys(shPane).forEach(function (pid) {
               var pg = pageById(pid);
               qa('.settings-field', shPane[pid]).forEach(function (field) {
@@ -765,6 +789,69 @@
     else html = '<label>Mac link</label><div class="sh-mac-line"><span class="sh-mac-dot"></span>Not connected right now. Your Mac is asleep, offline or restarting.</div>' +
       '<div class="sh-mac-help">Chats still work. Wake the Mac (open the lid or press a key) and it reconnects by itself within a minute.</div>';
     box.innerHTML = html;
+  }
+
+  // --- Connections: plain list first, the technical list folded underneath
+  function renderConnections() {
+    var pane = shPane.connections;
+    if (!pane) return;
+    var box = q('.sh-conn-box', pane);
+    if (!box) {
+      box = el('div', 'settings-field sh-conn-box');
+      var head = q('.settings-section-head', pane);
+      pane.insertBefore(box, head ? head.nextSibling : pane.firstChild);
+      var tech = el('details', 'sh-conn-tech', '<summary>Technical list (for setup)</summary>');
+      qa(':scope > .settings-field:not(.sh-conn-box)', pane).forEach(function (f) { tech.appendChild(f); });
+      pane.appendChild(tech);
+    }
+    var mac = status && status.mac;
+    var macLine = !mac ? 'Checking…' : mac.state === 'self' ? 'This is the Shamash on your Mac' :
+      mac.state === 'connected' ? 'Connected' : 'Not connected (Mac asleep or offline)';
+    var on = !!(mac && (mac.state === 'self' || mac.state === 'connected'));
+    var rows = [
+      ['Your Mac', macLine, on],
+      ['Your own Chrome', on ? 'Works through your Mac (Chrome asks you to Allow once per session)' : 'Needs your Mac awake', on],
+      ['Cloud browser', 'Website chores while your Mac sleeps (server Shamash)', null]
+    ];
+    box.innerHTML = '<label>Connected tools</label>';
+    rows.forEach(function (r) {
+      var line = el('div', 'sh-mac-line', '<span class="sh-mac-dot"></span><span class="sh-conn-name"></span><span class="sh-conn-note"></span>');
+      if (r[2]) q('.sh-mac-dot', line).classList.add('up');
+      if (r[2] === null) q('.sh-mac-dot', line).classList.add('na');
+      q('.sh-conn-name', line).textContent = r[0];
+      q('.sh-conn-note', line).textContent = ' · ' + r[1];
+      box.appendChild(line);
+    });
+  }
+  // --- vendor names out of everyday settings; option values stay the same
+  function plainSettingsWords() {
+    var eng = byId('settingsTtsEngine');
+    if (eng) {
+      var names = { browser: "This device's voice", edge: 'Online voice (free)', elevenlabs: 'Premium online voice (needs a key)', openai: 'Second online voice (needs a key)' };
+      qa('option', eng).forEach(function (o) { if (names[o.value]) o.textContent = names[o.value]; });
+      var f = fieldOf('settingsTtsEngine');
+      var lab = f && q('label', f); if (lab) { lab.removeAttribute('data-i18n'); lab.textContent = 'Where the voice comes from'; }
+      var d = f && q('[data-i18n="settings_desc_tts_engine"]', f); if (d) { d.removeAttribute('data-i18n'); d.textContent = "This device's voice works offline; online voices sound more natural and run on the server."; }
+    }
+    var qf = fieldOf('settingsShowQuotaChip');
+    if (qf) {
+      var ql = q('[data-i18n="settings_label_quota_chip"]', qf); if (ql) { ql.removeAttribute('data-i18n'); ql.textContent = 'Show plan usage in the message box'; }
+      var qd = q('[data-i18n="settings_desc_quota_chip"]', qf); if (qd) { qd.removeAttribute('data-i18n'); qd.textContent = 'How much of your plan is left, shown under the message box on wide screens, when your plan reports it.'; }
+    }
+  }
+  // --- Sign-in page: its own Save button for a new password
+  function addPasswordSave() {
+    var pane = shPane.signin, pw = byId('settingsPassword');
+    if (!pane || !pw || byId('shSavePassword')) return;
+    var f = fieldOf('settingsPassword');
+    var b = el('button', 'sm-btn sh-save-pw');
+    b.id = 'shSavePassword'; b.type = 'button'; b.textContent = 'Save password';
+    b.addEventListener('click', guard(function (e) {
+      e.preventDefault();
+      if (!pw.value) { if (typeof showToast === 'function') showToast('Type a new password first'); return; }
+      if (typeof saveSettings === 'function') saveSettings(false);
+    }));
+    if (f) f.appendChild(b);
   }
 
   // ---------------------------------------------------------------- plain words (English labels only)
@@ -927,7 +1014,8 @@
     watchProfiles();
     D.addEventListener('click', onGlobalClick, true);
     D.addEventListener('keydown', function (e) { if (e.key === 'Escape') { closeMenu(); if (sitesOpen) closeSites(); } });
-    window.addEventListener('resize', function () { closeMenu(); syncSoon(); });
+    var lastW = window.innerWidth;
+    window.addEventListener('resize', function () { if (window.innerWidth !== lastW) { lastW = window.innerWidth; closeMenu(); } syncSoon(); });
     refreshProfiles();
     refreshStatus();
     setInterval(guard(refreshStatus), 60000);
