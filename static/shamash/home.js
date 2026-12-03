@@ -1,12 +1,15 @@
-// Shamash Home: the empty-chat screen. Greeting by time of day and a few short starter chips,
-// above the screen's own message box. Nothing is read from the workspace (Joseph, Dec 2: Home =
-// greeting + message box + a few chips; no lists, no "On my Mac", no rest-day line).
-// Also: the message box's model / workspace / reasoning / profile switches sit in the screen's
-// own Options panel (one tap away).
+// Shamash Home: the empty-chat screen, like Claude's: flame + greeting by time of day with the
+// screen's own message box right under it, the pair centred in the page. Nothing is read from the
+// workspace. When the first message goes out, the box glides to the bottom (no jump).
+// The 4 starter chips are retired (Joseph, Dec 3): hidden, code stays; the retired switch
+// (localStorage 'shamash-layout-retired-show' = '1') shows them again.
+// Also: the message box's model / folder / reasoning / profile switches sit behind the model
+// button on the right of the box (Claude's model picker), one tap away.
 (function () {
   'use strict';
 
   var CHIPS = ["What's on today?", 'Help me plan something', 'Summarize a file', 'Draft a short note'];
+  function chipsOn() { try { return localStorage.getItem('shamash-layout-retired-show') === '1'; } catch (_) { return false; } }
 
   function $(id) { return document.getElementById(id); }
   function el(tag, cls, text) {
@@ -45,14 +48,16 @@
     greetEl = el('h1', 'sh-home-greet', greeting(new Date()));
     head.appendChild(greetEl);
     home.appendChild(head);
-    var chips = el('div', 'sh-home-chips');
-    CHIPS.forEach(function (c) {
-      var b = el('button', 'sh-chip', c);
-      b.type = 'button';
-      b.addEventListener('click', function () { setMsg(c); });
-      chips.appendChild(b);
-    });
-    home.appendChild(chips);
+    if (chipsOn()) {   // retired (Dec 3): only with the retired switch on
+      var chips = el('div', 'sh-home-chips');
+      CHIPS.forEach(function (c) {
+        var b = el('button', 'sh-chip', c);
+        b.type = 'button';
+        b.addEventListener('click', function () { setMsg(c); });
+        chips.appendChild(b);
+      });
+      home.appendChild(chips);
+    }
     es.appendChild(home);
     es.classList.add('sh-has-home');
   }
@@ -87,26 +92,76 @@
     [500, 1500, 3000, 6000].forEach(function (ms) { setTimeout(function () { if (homeOn()) clearStaleLoading(); }, ms); });
   }
 
-  // Is the Home (empty chat) showing?
+  // Is the Home (empty chat) showing? The message box sits centred under the greeting while it is;
+  // when that changes, the box glides between the middle and the bottom (a short slide, no jump).
+  var startedAt = Date.now(), homeTop = null;
+  function reducedMotion() { try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (_) { return false; } }
+  // where the box sits on Home (by the time we hear the greeting went away, the page has already
+  // reflowed, so the slide starts from this remembered spot)
+  function rememberHomeTop() {
+    var cw = $('composerWrap');
+    if (homeOn() && cw) { var r = cw.getBoundingClientRect(); if (r.height) homeTop = r.top; }
+  }
   function syncOn() {
     var es = $('emptyState');
     var on = !!(es && es.style.display !== 'none' && !es.classList.contains('no-welcome'));
     var was = homeOn();
+    var cw = $('composerWrap');
+    var r0 = (on !== was && cw) ? cw.getBoundingClientRect() : null;
+    var fromTop = r0 ? (was && !on && homeTop != null ? homeTop : r0.top) : null;
     document.documentElement.classList.toggle('sh-home-on', on);
+    if (on) rememberHomeTop(); else homeTop = null;
+    if (r0 && r0.height && Date.now() - startedAt > 1500 && !reducedMotion()) {
+      var dy = fromTop - cw.getBoundingClientRect().top;
+      if (Math.abs(dy) > 6) {
+        cw.style.transition = 'none';
+        cw.style.transform = 'translateY(' + Math.round(dy) + 'px)';
+        void cw.offsetHeight;
+        cw.style.transition = 'transform .26s cubic-bezier(.2,.75,.25,1)';
+        cw.style.transform = '';
+        setTimeout(function () { cw.style.transition = ''; }, 320);
+      }
+    }
     if (on && !was) render();   // the greeting follows the time of day
     if (on) { clearStaleLoading(); watchStaleLoading(); }
   }
 
-  // ---------------------------------------------------------------- message box: Options
+  // ---------------------------------------------------------------- message box: the model button
+  // The screen's own options button moves to the right of the box, next to Send, and shows the
+  // model's short name with a small arrow (Claude's model picker). It opens the same panel as
+  // before: model, folder, reasoning, context and profile.
+  var CHEV = '<svg class="sh-opts-chev" aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>';
+  function modelShort() {
+    var l = $('composerModelLabel');
+    var s = String((l && l.textContent) || '').trim();
+    if (/^[a-z0-9._\/-]+$/.test(s) && /-/.test(s)) {   // a raw id before the list loads: "claude-opus-5-5"
+      s = s.split('/').pop().replace(/-/g, ' ').replace(/\b[a-z]/g, function (c) { return c.toUpperCase(); });
+    }
+    s = s.replace(/^claude[\s-]+/i, '').replace(/(\d) (\d)(?!\d)/g, '$1.$2');
+    return s || 'Model';
+  }
+  function syncModelLabel() {
+    var lab = document.querySelector('#composerMobileConfigBtn .sh-opts-label');
+    if (lab) { var s = modelShort(); if (lab.textContent !== s) lab.textContent = s; }
+  }
+  function placeModelBtn() {
+    var ob = $('composerMobileConfigBtn'), right = document.querySelector('.composer-right'), send = $('btnSend');
+    if (ob && right && ob.parentNode !== right) right.insertBefore(ob, send && send.parentNode === right ? send : null);
+  }
   function setupComposer() {
     if (!$('msg')) return false;
     var ob = $('composerMobileConfigBtn');
     if (ob && !ob.querySelector('.sh-opts-label')) {
-      ob.appendChild(el('span', 'sh-opts-label', 'Options'));
-      ob.title = 'Options: model, workspace, reasoning, profile';
-      ob.setAttribute('aria-label', 'Options: model, workspace, reasoning, profile');
+      ob.appendChild(el('span', 'sh-opts-label', 'Model'));
+      ob.insertAdjacentHTML('beforeend', CHEV);
+      ob.title = 'Model and options: folder, reasoning, profile';
+      ob.setAttribute('aria-label', 'Model and options: folder, reasoning, profile');
       document.documentElement.classList.add('sh-opts');
+      var ml = $('composerModelLabel');
+      if (ml && window.MutationObserver) new MutationObserver(syncModelLabel).observe(ml, { childList: true, characterData: true, subtree: true });
     }
+    placeModelBtn();
+    syncModelLabel();
     moveProfile();
     var left = document.querySelector('.composer-left');
     if (left && !left._shObserved) {
@@ -130,6 +185,10 @@
     new MutationObserver(syncOn).observe(es, { attributes: true, attributeFilter: ['style', 'class'] });
     // the greeting follows the clock: on Home taps, on coming back to the page, and once a minute
     document.addEventListener('shamash:home', render);
+    var msg = $('msg');
+    if (msg) msg.addEventListener('input', function () { (window.requestAnimationFrame || setTimeout)(rememberHomeTop); });
+    window.addEventListener('resize', function () { (window.requestAnimationFrame || setTimeout)(rememberHomeTop); });
+    setTimeout(rememberHomeTop, 800);
     document.addEventListener('visibilitychange', function () { if (!document.hidden && homeOn()) render(); });
     setInterval(function () { if (homeOn()) render(); }, 60000);
   }

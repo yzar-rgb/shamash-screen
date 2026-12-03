@@ -22,7 +22,7 @@
 
 /* ---------- Quiet Flame: soft green glow, bigger quiet greeting ---------- */
 :root[data-skin="quietflame"] .sh-home-greet { font-size: 34px; }
-html[data-skin="quietflame"].sh-home-on #mainChat { background: radial-gradient(ellipse 560px 320px at 50% 58%, rgba(63, 180, 140, .13), rgba(63, 180, 140, 0) 70%); }
+html[data-skin="quietflame"].sh-home-on main.main:not([class*="showing-"]) { background-image: radial-gradient(ellipse 560px 320px at 50% 42%, rgba(63, 180, 140, .13), rgba(63, 180, 140, 0) 70%) !important; }
 
 /* ---------- Candlelight: book headline, warm glow, underlined chips ---------- */
 :root[data-skin="candlelight"] .sh-home { align-items: flex-start; text-align: left; gap: 22px; }
@@ -31,7 +31,7 @@ html[data-skin="quietflame"].sh-home-on #mainChat { background: radial-gradient(
 :root[data-skin="candlelight"] .sh-home-chips { justify-content: flex-start; gap: 6px 22px; }
 :root[data-skin="candlelight"] .sh-chip { height: 30px; padding: 0 2px; border: 0; border-bottom: 1px solid var(--border2); border-radius: 0; }
 :root[data-skin="candlelight"] .sh-chip:hover { background: transparent; color: var(--accent); border-bottom-color: var(--accent); }
-html[data-skin="candlelight"].sh-home-on #mainChat { background: radial-gradient(ellipse 520px 300px at 32% 34%, rgba(232, 180, 90, .11), rgba(232, 180, 90, 0) 70%); }
+html[data-skin="candlelight"].sh-home-on main.main:not([class*="showing-"]) { background-image: radial-gradient(ellipse 520px 300px at 38% 38%, rgba(232, 180, 90, .11), rgba(232, 180, 90, 0) 70%) !important; }
 
 /* ---------- Desk: light planner ---------- */
 :root[data-skin="desk"] .sh-home { align-items: flex-start; text-align: left; }
@@ -56,7 +56,33 @@ html[data-skin="candlelight"].sh-home-on #mainChat { background: radial-gradient
   :root[data-skin="candlelight"] .sh-home-greet { font-size: 44px; }
 }
 
-/* ---------- message box: Options (the screen's own options panel, at every width) ---------- */
+/* ---------- Home layout (Joseph, Dec 3): greeting with the message box right under it, the pair
+   centred in the page like Claude's new-chat screen; after the first message the box sits at the
+   bottom as usual (home.js slides it there). ---------- */
+html.sh-home-on:not(.sh-home-loading) main.main:not([class*="showing-"]) > #mainChat > .messages-shell { flex: 0 0 auto; margin-top: auto; }
+html.sh-home-on:not(.sh-home-loading) main.main:not([class*="showing-"]) > #mainChat .messages { flex: 0 0 auto; overflow: visible; }
+html.sh-home-on:not(.sh-home-loading) main.main:not([class*="showing-"]) > #mainChat .empty-state.sh-has-home { flex: 0 0 auto; padding-bottom: 14px; }
+html.sh-home-on:not(.sh-home-loading) main.main:not([class*="showing-"]) > #mainChat #msgInner:empty { display: none; }
+html.sh-home-on:not(.sh-home-loading) main.main:not([class*="showing-"]) > #mainChat > .composer-wrap { margin-bottom: auto; padding-bottom: calc(14px + 9vh);
+  background: transparent !important; border-top-color: transparent !important; box-shadow: none !important; }
+/* no fade strip above the box on Home (it only hides text scrolling behind the box in a chat) */
+html.sh-home-on:not(.sh-home-loading) main.main:not([class*="showing-"]) > #mainChat > .composer-wrap::before { display: none; }
+/* the Home's soft glow now lives on the whole main area (the chat part is only as tall as the greeting) */
+html.sh-home-on:not(.sh-home-loading) main.main:not([class*="showing-"]) { background-color: var(--bg);
+  background-image: radial-gradient(ellipse at 50% 20%, var(--accent-bg) 0%, transparent 60%); }
+html.sh-home-on:not(.sh-home-loading) main.main:not([class*="showing-"]) > #mainChat { background: transparent; }
+html.sh-home-on .empty-state.sh-has-home { background: none; }
+html[data-skin="quietflame"].sh-home-on main.main:not([class*="showing-"]),
+html[data-skin="candlelight"].sh-home-on main.main:not([class*="showing-"]),
+html[data-skin="desk"].sh-home-on main.main:not([class*="showing-"]),
+html[data-skin="paper"].sh-home-on main.main:not([class*="showing-"]),
+html[data-skin="auto"]:not(.dark).sh-home-on main.main:not([class*="showing-"]) { background-image: none; }
+@media (max-width: 640px) {
+  html.sh-home-on:not(.sh-home-loading) main.main:not([class*="showing-"]) > #mainChat > .composer-wrap { padding-bottom: calc(10px + 6vh + env(safe-area-inset-bottom, 0px)); }
+}
+
+/* ---------- message box: the model button on the right, next to Send (Claude's model picker).
+   It opens the screen's own options panel: model, folder, reasoning, context, profile. ---------- */
 html.sh-opts .composer-left > .composer-ws-wrap,
 html.sh-opts .composer-left > .composer-model-wrap,
 html.sh-opts .composer-left > #composerReasoningWrap,
@@ -64,19 +90,25 @@ html.sh-opts .composer-left > #providerQuotaChip,
 html.sh-opts .composer-left > #composerToolsetsWrap,
 html.sh-opts .composer-left > #profileChipWrap,
 html.sh-opts .composer-left > .composer-divider { display: none !important; }
-html.sh-opts .composer-footer .icon-btn.composer-mobile-config-btn { display: inline-flex !important; align-items: center; gap: 6px; width: auto !important; min-width: 0 !important; height: 32px !important; min-height: 32px !important; padding: 0 12px 0 7px; border-radius: 16px; border: 1px solid var(--border2); color: var(--text2); flex: none; }
-html.sh-opts .composer-mobile-config-btn svg { width: 18px; height: 18px; }
-.sh-opts-label { font-size: 12px; line-height: 1; }
+html.sh-opts .composer-footer .icon-btn.composer-mobile-config-btn { display: inline-flex !important; align-items: center; gap: 4px; width: auto !important; min-width: 0 !important;
+  height: 32px !important; min-height: 32px !important; padding: 0 8px 0 10px; border-radius: 9px; border: 0; background: transparent; color: var(--text2); flex: none; }
+html.sh-opts .composer-mobile-config-btn #composerMobileCtxRing { display: none !important; }
+html.sh-opts .composer-mobile-config-btn .sh-opts-chev { width: 12px; height: 12px; opacity: .7; }
+html.sh-opts .composer-mobile-config-btn.active { background: var(--hover-bg); color: var(--text); }
+.sh-opts-label { font-size: 13px; line-height: 1; max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html.sh-opts .composer-right { gap: 6px; }
 html.sh-opts .composer-mobile-config-panel.open { display: flex; }
 html.sh-opts .composer-mobile-config-panel { max-width: 560px; }
+@media (min-width: 641px) { html.sh-opts .composer-mobile-config-panel { left: auto; right: 8px; width: min(520px, calc(100% - 16px)); } }
 html.sh-opts .composer-mobile-config-panel > #profileChipWrap { display: flex; align-items: stretch; }
 html.sh-opts .composer-mobile-config-panel > #profileChipWrap .composer-profile-chip { min-height: 44px; border-radius: 10px; }
+@media (hover: hover) { html.sh-opts .composer-footer .icon-btn.composer-mobile-config-btn:hover { background: var(--hover-bg); color: var(--text); } }
 @media (max-width: 640px) {
   html.sh-opts .composer-footer .icon-btn.composer-mobile-config-btn { height: 36px !important; min-height: 36px !important; }
+  .sh-opts-label { max-width: 110px; }
 }
 @media (max-width: 340px) {
-  html.sh-opts .composer-footer .icon-btn.composer-mobile-config-btn { padding: 0 !important; width: 36px !important; justify-content: center; }
-  html.sh-opts .sh-opts-label { display: none; }
+  html.sh-opts .sh-opts-label { max-width: 64px; }
 }
 /* phones: the workspace menu is a little taller than the screen's 320px, so its last row
    ("Manage workspaces") is not clipped */

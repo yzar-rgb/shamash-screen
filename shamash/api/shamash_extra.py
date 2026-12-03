@@ -7,10 +7,16 @@ behind the screen's sign-in (api/auth.py check_auth runs before handle_get), so 
                            Source: ~/.local/state/<site>/link (one full link per site, written by the
                            ai-sites skill). Read-only; nothing is written or sent anywhere.
   GET /api/shamash/status  {"mac": {"state": "self"|"connected"|"offline"|"unknown"},
-                            "update": {"ready": bool, "summary": str, "prepared": str}}
+                            "update": {"ready": bool, "summary": str, "prepared": str},
+                            "home": the account's home folder (to read "~/..." paths in replies)}
                            Mac link = the Mac's reverse tunnel on 127.0.0.1:2222 (server copy only).
                            Update note = $HERMES_HOME/shamash-update/ready.json, written by the weekly
                            update helper after it has prepared and tested a new version.
+  GET /api/shamash/files?path=<folder>
+                           the newest finished files (PDF, pictures, documents, sound, video; up to 40)
+                           inside one folder that Files already lists (or the last-used one); any other
+                           path gets an empty list. Names, sizes and dates only: opening a file still
+                           goes through the screen's own file route and its rules.
 """
 from __future__ import annotations
 
@@ -94,13 +100,76 @@ def _update() -> dict:
     return {"ready": False}
 
 
+_FILE_EXTS = {".pdf", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".docx", ".xlsx", ".pptx",
+              ".mp4", ".mp3", ".csv", ".html"}
+_SKIP_DIRS = {"node_modules", "__pycache__", "venv", "dist", "build", "site-packages"}
+
+
+def _known_folders() -> set:
+    """The folders the screen already lists under Files (plus the last-used one)."""
+    roots = set()
+    try:
+        from api.workspace import load_workspaces, get_last_workspace
+        for w in load_workspaces() or []:
+            p = (w or {}).get("path") if isinstance(w, dict) else None
+            if p:
+                roots.add(str(Path(p).expanduser().resolve()))
+        last = get_last_workspace()
+        if last:
+            roots.add(str(Path(last).expanduser().resolve()))
+    except Exception:
+        pass
+    return roots
+
+
+def _files(folder: str) -> dict:
+    """Newest finished files (PDF, pictures, documents, sound, video) inside one known folder.
+    Names only; the files themselves are opened through the screen's own file route."""
+    try:
+        root = Path(folder).expanduser().resolve()
+    except Exception:
+        return {"files": [], "error": "bad folder"}
+    if not folder or str(root) not in _known_folders() or not root.is_dir():
+        return {"files": [], "error": "not a known folder"}
+    found, seen, t0 = [], 0, time.time()
+    base_depth = len(root.parts)
+    for dirpath, dirnames, filenames in os.walk(root):
+        depth = len(Path(dirpath).parts) - base_depth
+        dirnames[:] = [d for d in dirnames if not d.startswith(".") and d not in _SKIP_DIRS] if depth < 5 else []
+        for fn in filenames:
+            seen += 1
+            if fn.startswith(".") or Path(fn).suffix.lower() not in _FILE_EXTS:
+                continue
+            fp = Path(dirpath) / fn
+            try:
+                st = fp.stat()
+            except OSError:
+                continue
+            found.append((st.st_mtime, st.st_size, fp))
+        if seen > 30000 or time.time() - t0 > 2.0:
+            break
+    found.sort(key=lambda x: x[0], reverse=True)
+    out = []
+    for mtime, size, fp in found[:40]:
+        out.append({"path": str(fp), "name": fp.name, "folder": str(fp.parent.relative_to(root)) if fp.parent != root else "",
+                    "mtime": int(mtime), "size": int(size)})
+    return {"root": str(root), "files": out}
+
+
 def handle(handler, parsed) -> bool:
     path = parsed.path.rstrip("/")
+    if path == "/api/shamash/files":
+        from urllib.parse import parse_qs
+        folder = (parse_qs(parsed.query).get("path") or [""])[0]
+        j(handler, _files(folder))
+        return True
     if path == "/api/shamash/sites":
         j(handler, {"sites": _sites()})
         return True
     if path == "/api/shamash/status":
-        j(handler, {"mac": {"state": _mac_state()}, "update": _update()})
+        # home: lets the screen read "~/..." file paths in replies as full paths (file cards).
+        # Signed-in only, like every /api/ path; it widens nothing the file route serves.
+        j(handler, {"mac": {"state": _mac_state()}, "update": _update(), "home": str(_home())})
         return True
     j(handler, {"error": "not found"}, status=404)
     return True

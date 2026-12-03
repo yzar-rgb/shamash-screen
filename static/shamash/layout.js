@@ -62,7 +62,16 @@
     ext: '<path d="M14 3h7v7"/><path d="M10 14 21 3"/><path d="M21 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5"/>',
     copy: '<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/>',
     close: '<path d="M6 6l12 12M18 6 6 18"/>',
-    update: '<path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 4v5h-5"/>'
+    update: '<path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 4v5h-5"/>',
+    clip: '<path d="M21.4 11.1 12.2 20.3a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"/>',
+    camera: '<rect x="3" y="6" width="18" height="15" rx="2"/><path d="m7 6 2-3h6l2 3"/><circle cx="12" cy="13" r="4"/>',
+    bookmark: '<path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>',
+    more: '<circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/>',
+    download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/>',
+    image: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/>',
+    film: '<rect x="2" y="4" width="20" height="16" rx="2"/><path d="m10 9 5 3-5 3z"/>',
+    music: '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
+    table: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 4v16"/>'
   };
   function svg(name, size) {
     size = size || 18;
@@ -126,7 +135,8 @@
   var PANEL_NAV = { tasks: 'scheduled', workspaces: 'files', skills: 'customize', memory: 'customize', profiles: 'customize' };
 
   var bar = null, navBox = null, recentsHead = null, account = null, menuEl = null, menuKind = '', expandBtn = null, macTag = null;
-  var chatsMode = false, searchMode = false, projectsMode = false, sitesOpen = false;
+  // pageKind: which main-area page is open over the chat ('sites' | 'chats' | 'projects' | '')
+  var pageKind = '', pageFromSearch = false;
 
   function navButton(item) {
     var b = el('button', 'sh-nav-item', svg(item.icon, 17) + '<span class="sh-nav-label"></span>');
@@ -194,20 +204,21 @@
       expandBtn.addEventListener('click', guard(function (e) { e.preventDefault(); try { toggleSidebar(false); } catch (_) {} later(sync); }));
       tl.appendChild(expandBtn);
     }
-    // "Mac connected" tag, top right
+    // "Mac connected" tag: a small quiet dot + word in the top RIGHT corner (Joseph, Dec 3: it sat
+    // jammed against the chat title). Desktop: pinned to the corner. Phone: just left of the + button.
     var tb = q('.app-titlebar');
     if (tb && !q('.sh-mac-tag', tb)) {
       macTag = el('button', 'sh-mac-tag', '<span class="sh-mac-dot"></span><span class="sh-mac-text">Mac</span>');
       macTag.type = 'button';
       macTag.hidden = true;
       macTag.addEventListener('click', guard(function (e) { e.preventDefault(); openSettingsPage('mac'); }));
-      var spacer = q('.app-titlebar-spacer', tb);
-      if (spacer && spacer.nextSibling) tb.insertBefore(macTag, spacer.nextSibling); else tb.appendChild(macTag);
+      var nc = byId('btnTitlebarNewChat');
+      if (nc && nc.parentNode === tb) tb.insertBefore(macTag, nc); else tb.appendChild(macTag);
     }
   }
 
   // ---------------------------------------------------------------- actions
-  function leaveModes() { chatsMode = false; searchMode = false; projectsMode = false; }
+  function leaveModes() { pageFromSearch = false; }
   function goHome() {
     closeMenu(); closeSites(); leaveModes();
     closeDrawer();
@@ -217,37 +228,10 @@
     try { D.dispatchEvent(new CustomEvent('shamash:home')); } catch (_) {}
     later(sync);
   }
-  function goChats(search) {
-    closeMenu(); closeSites();
-    leaveModes();
-    chatsMode = !search; searchMode = !!search;
-    if (isDesktop()) expandIfFolded();
-    if (curPanel() !== 'chat') go('chat', { fromRailClick: true });
-    else if (!isDesktop() && !drawerOpen()) { try { toggleMobileSidebar(); } catch (_) {} }
-    sync();
-    var s = byId('sessionSearch');
-    if (s) setTimeout(function () { try { s.focus({ preventScroll: true }); if (search) s.select(); } catch (_) {} }, 80);
-    later(sync);
-  }
-  function goProjects() {
-    closeMenu(); closeSites();
-    leaveModes(); projectsMode = true;
-    if (isDesktop()) expandIfFolded();
-    if (curPanel() !== 'chat') go('chat', { fromRailClick: true });
-    else if (!isDesktop() && !drawerOpen()) { try { toggleMobileSidebar(); } catch (_) {} }
-    sync();
-    setTimeout(guard(function () {
-      var row = projectRow();
-      if (row) { row.scrollIntoView({ block: 'nearest' }); row.classList.add('sh-flash'); setTimeout(function () { row.classList.remove('sh-flash'); }, 1600); }
-    }), 120);
-    later(sync);
-  }
-  function projectRow() {
-    var p = byId('panelChat');
-    if (!p) return null;
-    var cands = qa('[class*="project"]', p).filter(function (e) { return e.offsetParent !== null && e.children.length > 0; });
-    return cands[0] || null;
-  }
+  // Chats and Search open the Chats PAGE in the main area (Claude's Chats page); nothing in the
+  // left bar changes and no chat is created.
+  function goChats(search) { openChats(!!search); }
+  function goProjects() { openProjects(); }
   function expandIfFolded() { if (collapsed()) { try { toggleSidebar(false); } catch (_) {} } }
   function openPanel(panel) {
     closeMenu(); closeSites(); leaveModes();
@@ -286,6 +270,9 @@
     if (kind === 'customize') {
       m.setAttribute('aria-label', 'Customize');
       CUSTOMIZE.forEach(function (c) { m.appendChild(menuItem(c.icon, c.label, c.note, c.act)); });
+    } else if (kind === 'plus') {
+      m.setAttribute('aria-label', 'Add to this chat');
+      buildPlusMenu(m);
     } else {
       m.setAttribute('aria-label', 'Account');
       buildAccountMenu(m);
@@ -305,6 +292,12 @@
     var m = menuEl;
     m.style.left = m.style.top = m.style.bottom = m.style.width = '';
     var r = anchor ? anchor.getBoundingClientRect() : { left: 12, right: 260, top: 200, bottom: 240, width: 248 };
+    if (kind === 'plus') {   // opens upward from the "+" in the message box, like Claude's
+      var w = m.offsetWidth || 260;
+      m.style.left = Math.round(Math.max(8, Math.min(r.left, window.innerWidth - w - 8))) + 'px';
+      m.style.bottom = Math.round(window.innerHeight - r.top + 8) + 'px';
+      return;
+    }
     if (kind === 'account') {
       m.style.left = Math.round(Math.max(8, r.left)) + 'px';
       m.style.width = Math.round(Math.max(248, Math.min(300, r.width))) + 'px';
@@ -427,7 +420,11 @@
     }).catch(function () {});
   }
   function refreshStatus() {
-    fetchJson('api/shamash/status').then(function (d) { status = d || null; renderStatus(); }).catch(function () { status = null; renderStatus(); });
+    fetchJson('api/shamash/status').then(function (d) {
+      var hadHome = !!homeDir();
+      status = d || null; renderStatus();
+      if (!hadHome && homeDir()) { clearTimeout(cardsTimer); cardsTimer = setTimeout(guard(scanReplies), 50); }   // ~/ paths can be read now
+    }).catch(function () { status = null; renderStatus(); });
   }
   function renderAccount() {
     if (!account) return;
@@ -454,39 +451,257 @@
     renderConnections();
   }
 
-  // ---------------------------------------------------------------- Sites page
-  var sitesView = null;
-  function openSites() {
-    closeMenu(); leaveModes();
+  // ---------------------------------------------------------------- main-area pages (Sites, Chats, Projects)
+  // One page at a time, laid over the chat inside the main area (the chat underneath stays as it
+  // was). The left bar never changes for these pages.
+  var sitesView = null;   // the page element (named for its first user, the Sites page)
+  function openPage(kind, label) {
+    closeMenu();
     if (curPanel() !== 'chat') go('chat');
     closeDrawer();
     var main = q('main.main') || q('.main');
-    if (!main) return;
+    if (!main) return null;
     if (!sitesView) {
-      sitesView = el('section', 'sh-sites');
-      sitesView.setAttribute('aria-label', 'Sites');
+      sitesView = el('section', 'sh-sites sh-page');
       main.appendChild(sitesView);
     }
-    sitesView.innerHTML = '<div class="sh-sites-inner"><div class="sh-sites-head"><h2>Sites</h2>' +
+    var fresh = pageKind !== kind;
+    sitesView.setAttribute('aria-label', label);
+    sitesView.setAttribute('data-page', kind);
+    sitesView.hidden = false;
+    if (fresh) { sitesView.classList.remove('sh-page-in'); void sitesView.offsetWidth; sitesView.classList.add('sh-page-in'); sitesView.scrollTop = 0; }
+    pageKind = kind;
+    D.body.classList.add('sh-sites-open');
+    var tt = byId('appTitlebarTitle');
+    if (tt) tt.textContent = label;
+    return sitesView;
+  }
+  function closePage() {
+    if (!pageKind) return;
+    var was = pageKind;
+    pageKind = ''; pageFromSearch = false;
+    if (sitesView) { sitesView.hidden = true; sitesView.innerHTML = ''; }
+    D.body.classList.remove('sh-sites-open');
+    try { if (typeof syncAppTitlebar === 'function') syncAppTitlebar(); } catch (_) {}
+    if (was === 'chats' || was === 'projects') steadyRecents(true);
+    sync();
+  }
+  function closeSites() { closePage(); }
+
+  function openSites() {
+    leaveModes();
+    var v = openPage('sites', 'Sites');
+    if (!v) return;
+    v.innerHTML = '<div class="sh-sites-inner"><div class="sh-sites-head"><h2>Sites</h2>' +
       '<button type="button" class="sh-sites-close" aria-label="Close">' + svg('close', 18) + '</button></div>' +
       '<p class="sh-sites-sub">Every site Shamash built for you, with its private link.</p><div class="sh-sites-list"><div class="sh-sites-empty">Loading…</div></div></div>';
-    q('.sh-sites-close', sitesView).addEventListener('click', guard(function (e) { e.preventDefault(); closeSites(); }));
-    sitesView.hidden = false;
-    sitesOpen = true;
-    D.body.classList.add('sh-sites-open');
+    q('.sh-sites-close', v).addEventListener('click', guard(function (e) { e.preventDefault(); closeSites(); }));
     sync();
     fetchJson('api/shamash/sites').then(renderSites).catch(function () { renderSites({ sites: [], error: true }); });
   }
-  function closeSites() {
-    if (!sitesOpen) return;
-    sitesOpen = false;
-    if (sitesView) sitesView.hidden = true;
-    D.body.classList.remove('sh-sites-open');
+
+  // --- Chats page (Claude's): title, search box, every chat with when it was last used
+  var chatsQuery = '', chatsContent = [], chatsSearchTimer = 0, chatsSearchSeq = 0;
+  function openChats(fromSearch) {
+    if (pageKind !== 'chats') { chatsQuery = ''; chatsContent = []; }
+    var v = openPage('chats', 'Chats');
+    if (!v) return;
+    pageFromSearch = !!fromSearch;
+    if (!q('.sh-chats-rows', v)) {
+      v.innerHTML = '<div class="sh-sites-inner sh-chats-inner"><div class="sh-sites-head"><h2>Chats</h2>' +
+        '<button type="button" class="sh-page-btn sh-chats-new">' + svg('plus', 16) + '<span>New chat</span></button></div>' +
+        '<label class="sh-search">' + svg('search', 17) + '<input type="search" class="sh-search-input" placeholder="Search your chats" aria-label="Search your chats" autocomplete="off" spellcheck="false" enterkeyhint="search"></label>' +
+        '<div class="sh-chats-filter" hidden></div><div class="sh-chats-meta"></div><div class="sh-chats-rows" role="list"></div><div class="sh-chats-more"></div></div>';
+      q('.sh-chats-new', v).addEventListener('click', guard(function (e) { e.preventDefault(); closePage(); goHome(); }));
+      var inp = q('.sh-search-input', v);
+      inp.value = chatsQuery;
+      inp.addEventListener('input', guard(function () {
+        chatsQuery = inp.value; chatsContent = [];
+        renderChatRows();
+        clearTimeout(chatsSearchTimer);
+        chatsSearchTimer = setTimeout(guard(contentSearch), 320);
+      }));
+      inp.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') { var first = q('.sh-chat-row', v); if (first) { e.preventDefault(); first.click(); } }
+      });
+    }
+    renderChatRows();
+    sync();
+    var box = q('.sh-search-input', v);
+    if (box && (fromSearch || isDesktop())) setTimeout(function () { try { box.focus({ preventScroll: true }); if (fromSearch) box.select(); } catch (_) {} }, 60);
+  }
+  function contentSearch() {
+    var qy = chatsQuery.trim();
+    if (pageKind !== 'chats' || qy.length < 2) return;
+    var seq = ++chatsSearchSeq;
+    fetchJson('api/sessions/search?q=' + encodeURIComponent(qy) + '&content=1&depth=5').then(function (d) {
+      if (seq !== chatsSearchSeq || pageKind !== 'chats') return;
+      chatsContent = ((d && d.sessions) || []).filter(function (s) { return s && s.session_id && s.match_type === 'content'; });
+      renderChatRows();
+    }).catch(function () {});
+  }
+  function chatRowsData() {
+    var rows = [];
+    try {
+      var part = _partitionSidebarSessionRows(Array.isArray(_allSessions) ? _allSessions : [], '');
+      rows = (part && part.sessionsRaw) || [];
+    } catch (_) {
+      try { rows = (_allSessions || []).filter(function (s) { return s && !s.archived && Number(s.message_count || 0) > 0; }); } catch (__) { rows = []; }
+    }
+    var seen = {};
+    rows = rows.filter(function (s) { if (!s || !s.session_id || seen[s.session_id]) return false; seen[s.session_id] = 1; return true; });
+    rows.sort(function (a, b) { return whenOf(b) - whenOf(a); });
+    return rows;
+  }
+  function whenOf(s) { return Number(s.last_message_at || s.updated_at || s.created_at || 0) || 0; }
+  function ago(sec) {
+    if (!sec) return '';
+    var d = Math.max(0, Date.now() / 1000 - sec);
+    if (d < 60) return 'just now';
+    var m = Math.round(d / 60); if (m < 60) return m + (m === 1 ? ' minute ago' : ' minutes ago');
+    var h = Math.round(d / 3600); if (h < 24) return h + (h === 1 ? ' hour ago' : ' hours ago');
+    var dy = Math.round(d / 86400); if (dy < 7) return dy === 1 ? 'yesterday' : dy + ' days ago';
+    try { return new Date(sec * 1000).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: dy > 300 ? 'numeric' : undefined }); } catch (_) { return ''; }
+  }
+  function titleOf(s) { return String(s.display_title || s.title || 'Untitled chat'); }
+  var chatsRenderTimer = 0;
+  function renderChatRowsSoon() { clearTimeout(chatsRenderTimer); chatsRenderTimer = setTimeout(guard(function () { if (pageKind === 'chats') renderChatRows(); else if (pageKind === 'projects') renderProjects(); }), 90); }
+  function renderChatRows() {
+    var v = sitesView;
+    if (!v || pageKind !== 'chats') return;
+    var box = q('.sh-chats-rows', v), meta = q('.sh-chats-meta', v), more = q('.sh-chats-more', v), filt = q('.sh-chats-filter', v);
+    if (!box) return;
+    var all = chatRowsData();
+    var qy = chatsQuery.trim().toLowerCase();
+    var rows = qy ? all.filter(function (s) { return titleOf(s).toLowerCase().indexOf(qy) !== -1; }) : all;
+    var shown = {}; rows.forEach(function (s) { shown[s.session_id] = 1; });
+    var extra = qy ? chatsContent.filter(function (s) { return !shown[s.session_id]; }) : [];
+    // filter line: a project picked on the Projects page, or the other-chats list
+    var proj = null;
+    try { if (_activeProject && _activeProject !== NO_PROJECT_FILTER) proj = (_allProjects || []).filter(function (p) { return p.project_id === _activeProject; })[0] || null; } catch (_) {}
+    var cli = false;
+    try { cli = _sessionSourceFilter === 'cli'; } catch (_) {}
+    var h2 = q('h2', v);
+    if (h2) h2.textContent = proj ? proj.name : (cli ? 'Other chats' : 'Chats');
+    if (filt) {
+      if (proj || cli) {
+        filt.hidden = false;
+        filt.innerHTML = '<button type="button" class="sh-chip-back">‹ All chats</button>';
+        q('.sh-chip-back', filt).addEventListener('click', guard(function (e) {
+          e.preventDefault();
+          if (proj) { try { _setActiveProjectFilter(null); } catch (_) {} }
+          if (cli) { try { _setSessionSourceFilter('webui'); } catch (_) {} }
+          renderChatRowsSoon();
+        }));
+      } else { filt.hidden = true; filt.innerHTML = ''; }
+    }
+    if (meta) meta.textContent = qy ? (rows.length + extra.length ? (rows.length + extra.length) + ' found' : 'Nothing found') :
+      (all.length ? (all.length === 1 ? '1 chat' : all.length + ' chats') : '');
+    var frag = D.createDocumentFragment();
+    function row(s, note) {
+      var b = el('button', 'sh-chat-row', '<span class="sh-chat-title"></span><span class="sh-chat-when"></span>');
+      b.type = 'button';
+      b.setAttribute('role', 'listitem');
+      q('.sh-chat-title', b).textContent = titleOf(s);
+      q('.sh-chat-when', b).textContent = note || (whenOf(s) ? 'Last message ' + ago(whenOf(s)) : '');
+      b.addEventListener('click', guard(function (e) {
+        e.preventDefault();
+        var full = null;
+        try { full = (_allSessions || []).filter(function (x) { return x.session_id === s.session_id; })[0]; } catch (_) {}
+        closePage();
+        try {
+          if (typeof _openSidebarSession === 'function') { var r = _openSidebarSession(full || s); if (r && r.catch) r.catch(function () {}); }
+          else if (typeof loadSession === 'function') loadSession(s.session_id);
+        } catch (_) {}
+        later(sync);
+      }));
+      frag.appendChild(b);
+    }
+    rows.forEach(function (s) { row(s); });
+    extra.forEach(function (s) { row(s, 'Found in the messages'); });
+    box.innerHTML = '';
+    if (!rows.length && !extra.length && !qy) box.innerHTML = '<div class="sh-sites-empty">' + (proj ? 'No chats in this project yet.' : 'No chats yet.') + '</div>';
+    box.appendChild(frag);
+    // the other chats (one-shot jobs, the terminal): one quiet line at the bottom, never in the left bar
+    if (more) {
+      var n = 0;
+      try { n = (typeof _serverCliSessionCount === 'number' && _serverCliSessionCount !== null) ? _serverCliSessionCount : 0; } catch (_) {}
+      more.innerHTML = '';
+      if (!cli && !proj && !qy && n > 0) {
+        var lk = el('button', 'sh-chats-other', '');
+        lk.type = 'button';
+        lk.textContent = n + (n === 1 ? ' other chat' : ' other chats') + ' from jobs and the terminal ›';
+        lk.addEventListener('click', guard(function (e) { e.preventDefault(); try { _setSessionSourceFilter('cli'); } catch (_) {} renderChatRowsSoon(); }));
+        more.appendChild(lk);
+      }
+    }
+  }
+
+  // --- Projects page: every project as a card; a card opens its chats; ⋯ = rename, colour, delete
+  function openProjects() {
+    leaveModes();
+    var v = openPage('projects', 'Projects');
+    if (!v) return;
+    v.innerHTML = '<div class="sh-sites-inner"><div class="sh-sites-head"><h2>Projects</h2>' +
+      '<button type="button" class="sh-page-btn sh-proj-new">' + svg('plus', 16) + '<span>New project</span></button></div>' +
+      '<p class="sh-sites-sub">Keep related chats together.</p><div class="sh-proj-grid"></div></div>';
+    q('.sh-proj-new', v).addEventListener('click', guard(function (e) { e.preventDefault(); newProject(); }));
+    renderProjects();
     sync();
   }
+  function renderProjects() {
+    var v = sitesView;
+    if (!v || pageKind !== 'projects') return;
+    var grid = q('.sh-proj-grid', v);
+    if (!grid) return;
+    var list = [];
+    try { list = Array.isArray(_allProjects) ? _allProjects.slice() : []; } catch (_) {}
+    var counts = {};
+    try { (_allSessions || []).forEach(function (s) { if (s && s.project_id && Number(s.message_count || 0) > 0) counts[s.project_id] = (counts[s.project_id] || 0) + 1; }); } catch (_) {}
+    grid.innerHTML = '';
+    if (!list.length) { grid.innerHTML = '<div class="sh-sites-empty">No projects yet. Make one, then move chats into it from a chat\u2019s ⋯ menu.</div>'; return; }
+    list.forEach(function (p) {
+      var card = el('div', 'sh-proj',
+        '<button type="button" class="sh-proj-open"><span class="sh-proj-dot"></span><span class="sh-proj-text"><span class="sh-proj-name"></span><span class="sh-proj-meta"></span></span></button>' +
+        '<button type="button" class="sh-proj-more" aria-label="Project options" title="Rename, colour, delete">' + svg('more', 18) + '</button>');
+      q('.sh-proj-name', card).textContent = p.name || 'Project';
+      var n = counts[p.project_id] || 0;
+      q('.sh-proj-meta', card).textContent = n === 1 ? '1 chat' : n + ' chats';
+      if (p.color) q('.sh-proj-dot', card).style.background = p.color;
+      q('.sh-proj-open', card).addEventListener('click', guard(function (e) {
+        e.preventDefault();
+        try { _setActiveProjectFilter(p.project_id); } catch (_) {}
+        chatsQuery = '';
+        openChats(false);
+      }));
+      var mb = q('.sh-proj-more', card);
+      mb.addEventListener('click', guard(function (e) {
+        e.preventDefault(); e.stopPropagation();
+        var r = mb.getBoundingClientRect();
+        if (typeof _showProjectContextMenu === 'function') _showProjectContextMenu({ clientX: Math.max(8, r.right - 150), clientY: r.bottom + 4, preventDefault: function () {} }, p, q('.sh-proj-name', card));
+      }));
+      grid.appendChild(card);
+    });
+  }
+  function newProject() {
+    if (typeof showPromptDialog !== 'function' || typeof api !== 'function') return;
+    var tr = function (k, f) { try { var s = t(k); return s && s !== k ? s : f; } catch (_) { return f; } };
+    Promise.resolve(showPromptDialog({ message: tr('project_name_prompt', 'Name the new project'), confirmLabel: tr('create', 'Create'), placeholder: 'Project name' })).then(function (name) {
+      if (!name || !String(name).trim()) return null;
+      var colors = (typeof PROJECT_COLORS !== 'undefined' && PROJECT_COLORS) || ['#7cb9ff'];
+      var n = 0; try { n = _allProjects.length; } catch (_) {}
+      return api('/api/projects/create', { method: 'POST', body: JSON.stringify({ name: String(name).trim(), color: colors[n % colors.length] }) }).then(function () {
+        try { if (typeof showToast === 'function') showToast('Project created'); } catch (_) {}
+        try { return renderSessionList({ deferWhileInteracting: false }); } catch (_) { return null; }
+      });
+    }).then(function () { renderProjects(); }).catch(function (e) {
+      try { if (typeof showToast === 'function') showToast('Could not make the project: ' + ((e && e.message) || e)); } catch (_) {}
+    });
+  }
   function renderSites(d) {
-    if (!sitesView) return;
+    if (!sitesView || pageKind !== 'sites') return;
     var box = q('.sh-sites-list', sitesView);
+    if (!box) return;
     var sites = (d && d.sites) || [];
     if (!sites.length) {
       box.innerHTML = '<div class="sh-sites-empty">' + (d && d.error ? 'Could not load the list right now.' : 'No sites yet. Ask Shamash to build one, and it shows up here.') + '</div>';
@@ -939,25 +1154,387 @@
 
   // ---------------------------------------------------------------- keep the bar in step
   function activeNav() {
-    if (sitesOpen) return 'sites';
     var p = curPanel();
     if (p === 'chat') {
-      if (searchMode) return 'search';
-      if (projectsMode) return 'projects';
-      if (chatsMode) return 'chats';
+      if (pageKind === 'chats') return pageFromSearch ? 'search' : 'chats';
+      if (pageKind) return pageKind;
       return emptyChat() ? 'new' : '';
     }
-    leaveModes();
     return PANEL_NAV[p] || '';
   }
   var syncTimer = 0;
   function sync() {
+    if (pageKind && curPanel() !== 'chat') closePage();
     var a = activeNav();
     qa('[data-sh-nav]').forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-sh-nav') === a); });
-    D.body.classList.toggle('sh-chat-search', curPanel() === 'chat' && (searchMode || chatsMode || projectsMode));
     D.body.classList.toggle('sh-chat-list', curPanel() === 'chat');
     D.body.classList.toggle('sh-folded', isDesktop() && collapsed());
+    steadyRecents(false);
   }
+
+  // ---------------------------------------------------------------- Recents: one steady list
+  // Recents is always the same list (the app's chats, every project), on Home and in a chat.
+  // Filters picked on the Chats / Projects pages end when that page closes. A brand-new chat
+  // with no message yet is not listed (like Claude: it appears after the first message).
+  var lastRepaint = 0;
+  function steadyRecents(force) {
+    if (pageKind === 'chats' || pageKind === 'projects') return;
+    try { if (typeof _sessionSourceFilter !== 'undefined' && _sessionSourceFilter !== 'webui' && typeof _setSessionSourceFilter === 'function') _setSessionSourceFilter('webui'); } catch (_) {}
+    try { if (typeof _activeProject !== 'undefined' && _activeProject && typeof _setActiveProjectFilter === 'function') _setActiveProjectFilter(null); } catch (_) {}
+    try {
+      var list = byId('sessionList');
+      if (curPanel() === 'chat' && list && !q('.session-item', list) && Array.isArray(_allSessions) && _allSessions.length &&
+          typeof renderSessionListFromCache === 'function' && (force || Date.now() - lastRepaint > 3000)) {
+        lastRepaint = Date.now();
+        renderSessionListFromCache();
+      }
+    } catch (_) {}
+  }
+  function wrapRecents() {
+    var orig = window._sessionRowsWithActiveEphemeralSession;
+    if (typeof orig === 'function' && !orig.__shWrapped2) {
+      var w = function (rows) {
+        var out = orig.apply(this, arguments);
+        try {
+          // the screen adds the open, still-empty chat as a row on top: leave it out of Recents
+          if (Array.isArray(out) && Array.isArray(rows) && out.length === rows.length + 1 && out[0] &&
+              rows.indexOf(out[0]) === -1 && !(Number(out[0].message_count) > 0)) return out.slice(1);
+        } catch (_) {}
+        return out;
+      };
+      w.__shWrapped2 = true;
+      window._sessionRowsWithActiveEphemeralSession = w;
+    }
+    // opening any chat (a link, a notice, a Recents row) ends a page laid over the chat
+    var ls = window.loadSession;
+    if (typeof ls === 'function' && !ls.__shWrapped2) {
+      var w3 = function (sid) {
+        var cur = null;
+        try { cur = (S && S.session && S.session.session_id) || null; } catch (_) {}
+        var r = ls.apply(this, arguments);
+        try { if (pageKind && sid && sid !== cur) closePage(); } catch (_) {}
+        return r;
+      };
+      w3.__shWrapped2 = true;
+      window.loadSession = w3;
+    }
+    // the Chats / Projects pages follow every list refresh (new titles, new chats)
+    var rl = window.renderSessionListFromCache;
+    if (typeof rl === 'function' && !rl.__shWrapped2) {
+      var w2 = function () {
+        var r = rl.apply(this, arguments);
+        try { if (pageKind === 'chats' || pageKind === 'projects') renderChatRowsSoon(); } catch (_) {}
+        return r;
+      };
+      w2.__shWrapped2 = true;
+      window.renderSessionListFromCache = w2;
+    }
+  }
+
+  // ---------------------------------------------------------------- switching chats: a light skeleton
+  // The screen writes "Loading conversation..." over the whole chat while the next one loads. We show
+  // a quiet skeleton in its place (same words kept for screen readers) and fade the new chat in.
+  function watchChatLoading() {
+    var mi = byId('msgInner');
+    if (!mi || mi.__shSkel || !window.MutationObserver) return;
+    mi.__shSkel = true;
+    var fadeT = 0;
+    new MutationObserver(guard(function () {
+      var c = mi.firstElementChild;
+      if (mi.children.length === 1 && c && !c.classList.contains('sh-skel') && /^\s*Loading conversation/i.test(c.textContent || '')) {
+        c.removeAttribute('style');
+        c.className = 'sh-skel';
+        c.setAttribute('aria-busy', 'true');
+        c.innerHTML = '<span class="sr-only">Loading conversation...</span>' +
+          '<div class="sh-skel-user"></div><div class="sh-skel-line w90"></div><div class="sh-skel-line w75"></div><div class="sh-skel-line w60"></div>' +
+          '<div class="sh-skel-user short"></div><div class="sh-skel-line w85"></div><div class="sh-skel-line w40"></div>';
+        mi.classList.add('sh-loading');
+        mi.classList.remove('sh-fade-in');
+        return;
+      }
+      if (mi.classList.contains('sh-loading') && !(c && c.classList.contains('sh-skel'))) {
+        mi.classList.remove('sh-loading');
+        if (mi.children.length) {
+          mi.classList.add('sh-fade-in');
+          clearTimeout(fadeT);
+          fadeT = setTimeout(function () { mi.classList.remove('sh-fade-in'); }, 260);
+        }
+      }
+    })).observe(mi, { childList: true });
+  }
+
+  // ---------------------------------------------------------------- message box: one "+" (Claude's)
+  // Add files or photos, saved prompts, projects, skills, connections and this chat's folder, in one
+  // small menu. The old paperclip and bookmark buttons stay in the page, hidden; these items call them.
+  function touchOnly() { try { return typeof _shouldOfferCameraChoice === 'function' && !!_shouldOfferCameraChoice(); } catch (_) { return false; } }
+  function buildPlus() {
+    var left = q('.composer-left');
+    if (!left || byId('shPlusBtn')) return;
+    var b = el('button', 'sh-plus', svg('plus', 18));
+    b.id = 'shPlusBtn';
+    b.type = 'button';
+    b.title = 'Add files and more';
+    b.setAttribute('aria-label', 'Add files, saved prompts, projects, skills and connections');
+    b.setAttribute('aria-haspopup', 'menu');
+    b.setAttribute('aria-expanded', 'false');
+    b.addEventListener('click', guard(function (e) { e.preventDefault(); e.stopPropagation(); toggleMenu('plus', b); }));
+    var attach = byId('btnAttach');
+    left.insertBefore(b, attach && attach.parentNode === left ? attach : left.firstChild);
+    D.documentElement.classList.add('sh-plus-on');
+  }
+  function buildPlusMenu(m) {
+    var touch = touchOnly();
+    m.appendChild(menuItem('clip', 'Add files or photos', '', function () { addFiles('files'); }));
+    if (touch) m.appendChild(menuItem('camera', 'Take a photo', '', function () { addFiles('camera'); }));
+    m.appendChild(menuItem('bookmark', 'Saved prompts', 'Use one, or save what you typed', function () {
+      setTimeout(function () { try { if (typeof toggleSavedPromptsPopup === 'function') toggleSavedPromptsPopup(); } catch (_) {} }, 0);
+    }));
+    var sub = el('div', 'sh-menu-sub');
+    sub.appendChild(menuItem('projects', 'Projects', '', function () { openProjects(); }));
+    sub.appendChild(menuItem('bolt', 'Skills', '', function () { openPanel('skills'); }));
+    sub.appendChild(menuItem('plug', 'Connections', '', function () { openSettingsPage('connections'); }));
+    sub.appendChild(menuItem('folder', "This chat's folder", 'See and open its files', function () {
+      try { if (typeof toggleWorkspacePanel === 'function') toggleWorkspacePanel(true); } catch (_) {}
+    }));
+    m.appendChild(sub);
+  }
+  function addFiles(kind) {
+    if (typeof _openAttachInput === 'function' && (kind === 'camera' || touchOnly())) {
+      return _openAttachInput(byId(kind === 'camera' ? 'cameraFileInput' : 'fileInput'));
+    }
+    var a = byId('btnAttach');
+    if (a) a.click();
+  }
+  // ---------------------------------------------------------------- files in replies: cards (Claude's)
+  // A reply that names a file by its full path (e.g. /home/me/joseph-hub/inbox/files/x.pdf or
+  // ~/joseph-hub/x.png) gets a card for it under the reply: name, kind, Open and Download, plus a
+  // preview (PDF pages in the screen's own viewer, pictures inline, sound and video players).
+  // Only files the screen's own file route already serves get a card (the chat's folder, Shamash's
+  // own folder, /tmp, or a MEDIA: line in the reply); nothing new is opened up. MEDIA: lines keep
+  // working as before (the screen draws those itself).
+  var FILE_EXTS = 'pdf|png|jpe?g|gif|webp|docx|xlsx|pptx|mp4|mp3|csv|txt|md|html';
+  var PATH_IN_TEXT = new RegExp('(^|[\\s(\\[\'"\u201c\u2018:*])((?:~|/)(?:[^\\s`\'"<>()\\[\\]|*]+/)*[^\\s`\'"<>()\\[\\]|*/]+\\.(?:' + FILE_EXTS + '))(?=$|[\\s)\\]\'"\u201d\u2019,;:!?*]|\\.(?:\\s|$))', 'gi');
+  var PATH_WHOLE = new RegExp('^(?:~|/)[^\\n`<>|*]*\\.(?:' + FILE_EXTS + ')$', 'i');
+  var fileOk = {};   // path -> true | false | promise
+  function homeDir() { return (status && typeof status.home === 'string') ? status.home.replace(/\/+$/, '') : ''; }
+  function fullPath(p) {
+    if (p.charAt(0) !== '~') return p;
+    var h = homeDir();
+    return h && p.charAt(1) === '/' ? h + p.slice(1) : '';
+  }
+  function kindOf(p) {
+    var x = (p.split('.').pop() || '').toLowerCase();
+    if (x === 'pdf') return 'pdf';
+    if (/^(png|jpe?g|gif|webp)$/.test(x)) return 'image';
+    if (x === 'mp4') return 'video';
+    if (x === 'mp3') return 'audio';
+    if (x === 'csv' || x === 'xlsx') return 'table';
+    return 'doc';
+  }
+  var KIND_ICON = { pdf: 'doc', image: 'image', video: 'film', audio: 'music', table: 'table', doc: 'doc' };
+  var KIND_WORD = { pdf: 'PDF', png: 'Picture', jpg: 'Picture', jpeg: 'Picture', gif: 'Picture', webp: 'Picture', docx: 'Word document',
+    xlsx: 'Spreadsheet', pptx: 'Slides', mp4: 'Video', mp3: 'Sound', csv: 'Table', txt: 'Text', md: 'Text', html: 'Web page' };
+  function sidQuery() { try { return (S && S.session && S.session.session_id) ? '&session_id=' + encodeURIComponent(S.session.session_id) : ''; } catch (_) { return ''; } }
+  function mediaUrl(p, extra) { return 'api/media?path=' + encodeURIComponent(p) + sidQuery() + (extra || ''); }
+  function checkFile(p) {
+    if (fileOk[p] === true || fileOk[p] === false) return Promise.resolve(fileOk[p]);
+    if (fileOk[p] && fileOk[p].then) return fileOk[p];
+    var ctl = window.AbortController ? new AbortController() : null;
+    var pr = fetch(mediaUrl(p), { credentials: 'same-origin', signal: ctl ? ctl.signal : undefined }).then(function (r) {
+      var ok = !!r.ok;
+      try { if (ctl) ctl.abort(); } catch (_) {}
+      fileOk[p] = ok;
+      return ok;
+    }).catch(function () { fileOk[p] = false; return false; });
+    fileOk[p] = pr;
+    return pr;
+  }
+  function pathsIn(body) {
+    var found = [], seen = {};
+    function add(raw) {
+      var p = fullPath(String(raw || '').trim());
+      if (!p || seen[p]) return;
+      seen[p] = 1; found.push(p);
+    }
+    // already drawn by the screen (MEDIA: lines): skip those
+    var drawn = {};
+    qa('[data-path]', body).forEach(function (e) { if (!e.closest('.sh-files')) drawn[e.getAttribute('data-path')] = 1; });
+    qa('img[src*="api/media?path="], a[href*="api/media?path="], video[src*="api/media"], audio[src*="api/media"], source[src*="api/media"]', body).forEach(function (e) {
+      if (e.closest('.sh-files')) return;   // our own cards
+      var u = e.getAttribute('src') || e.getAttribute('href') || '';
+      var m = /[?&]path=([^&]+)/.exec(u);
+      if (m) { try { drawn[decodeURIComponent(m[1])] = 1; } catch (_) {} }
+    });
+    var w = D.createTreeWalker(body, NodeFilter.SHOW_TEXT, null), n;
+    while ((n = w.nextNode())) {
+      var pe = n.parentElement;
+      if (!pe || pe.closest('pre, a, .sh-files, .msg-artifact-image, .pdf-preview-wrap, .pdf-preview-load, .tool-worklog, script, style, textarea')) continue;
+      var t = n.nodeValue || '';
+      if (t.indexOf('/') === -1) continue;
+      if (pe.tagName === 'CODE') {
+        var whole = t.trim();
+        if (PATH_WHOLE.test(whole)) { add(whole); continue; }
+      }
+      PATH_IN_TEXT.lastIndex = 0;
+      var m;
+      while ((m = PATH_IN_TEXT.exec(t))) add(m[2]);
+    }
+    return found.filter(function (p) { return !drawn[p]; });
+  }
+  // MEDIA: lines are drawn by the screen itself (PDF viewer, picture); give them the same card frame
+  function adoptDrawn(body) {
+    qa('.pdf-preview-load[data-path], .pdf-preview-wrap, .msg-artifact-image', body).forEach(function (e) {
+      if (e.closest('.sh-file')) return;
+      var p = e.getAttribute('data-path') || '';
+      if (!p) {
+        var a = q('a[href*="api/media?path="]', e) || q('img[src*="api/media?path="]', e);
+        var u = a ? (a.getAttribute('href') || a.getAttribute('src') || '') : '';
+        var m = /[?&]path=([^&]+)/.exec(u);
+        try { p = m ? decodeURIComponent(m[1]) : ''; } catch (_) { p = ''; }
+      }
+      if (!p) return;
+      var card = fileCard(p, true);
+      var pv = el('div', 'sh-file-preview');
+      card.appendChild(pv);
+      e.parentNode.insertBefore(card, e);
+      pv.appendChild(e);
+      var img = q('img', pv);
+      if (img) img.addEventListener('click', function () { try { window.open(mediaUrl(p, '&inline=1'), '_blank', 'noopener'); } catch (_) {} });
+    });
+  }
+  function fileCard(p, headOnly) {
+    var name = p.split('/').pop() || p;
+    var ext = (name.split('.').pop() || '').toLowerCase();
+    var kind = kindOf(p);
+    var card = el('div', 'sh-file sh-file-' + kind,
+      '<div class="sh-file-head"><span class="sh-file-icon">' + svg(KIND_ICON[kind] || 'doc', 18) + '</span>' +
+      '<span class="sh-file-text"><span class="sh-file-name"></span><span class="sh-file-kind"></span></span>' +
+      '<span class="sh-file-actions"></span></div>');
+    card.setAttribute('data-sh-path', p);
+    q('.sh-file-name', card).textContent = name;
+    q('.sh-file-name', card).title = p;
+    q('.sh-file-kind', card).textContent = KIND_WORD[ext] || ext.toUpperCase();
+    var acts = q('.sh-file-actions', card);
+    if (kind === 'pdf' || kind === 'image' || ext === 'txt' || ext === 'md') {
+      var op = el('a', 'sh-file-btn sh-file-open', '<span>Open</span>');
+      op.href = mediaUrl(p, '&inline=1'); op.target = '_blank'; op.rel = 'noopener';
+      acts.appendChild(op);
+    }
+    var dl = el('a', 'sh-file-btn sh-file-dl', svg('download', 15) + '<span>Download</span>');
+    dl.href = mediaUrl(p, '&download=1');
+    dl.setAttribute('download', name);
+    acts.appendChild(dl);
+    // preview: the screen's own renderers
+    var html = '';
+    if (headOnly) return card;
+    try {
+      if ((kind === 'pdf' || kind === 'image' || kind === 'video' || kind === 'audio' || ext === 'csv') && typeof _inlineMediaHtmlForRef === 'function') {
+        html = _inlineMediaHtmlForRef(p, (S && S.session && S.session.session_id) || '', name);
+      }
+    } catch (_) { html = ''; }
+    if (html) {
+      var pv = el('div', 'sh-file-preview', html);
+      card.appendChild(pv);
+      if (kind === 'image') {
+        var img = q('img', pv);
+        if (img) img.addEventListener('click', function () { try { window.open(mediaUrl(p, '&inline=1'), '_blank', 'noopener'); } catch (_) {} });
+      }
+    }
+    return card;
+  }
+  var cardsTimer = 0;
+  function scanReplies() {
+    var root = byId('msgInner');
+    if (!root) return;
+    qa('.msg-row[data-role="assistant"]', root).forEach(function (row) {
+      if (row.id === 'liveAssistantTurn' || row.querySelector('.msg-streaming, .streaming-cursor')) return;
+      var bodies = qa('.msg-body', row).filter(function (b) { return !b.closest('.tool-worklog, .tool-worklog-list'); });
+      if (!bodies.length) return;
+      bodies.forEach(function (b) { try { adoptDrawn(b); } catch (_) {} });
+      var paths = [];
+      bodies.forEach(function (b) { pathsIn(b).forEach(function (p) { if (paths.indexOf(p) === -1) paths.push(p); }); });
+      var last = bodies[bodies.length - 1];
+      var box = q(':scope > .sh-files', last);
+      var sig = paths.join('\n');
+      if (box && box.getAttribute('data-sig') === sig) return;
+      if (box) box.remove();
+      if (!paths.length) return;
+      box = el('div', 'sh-files');
+      box.setAttribute('data-sig', sig);
+      last.appendChild(box);
+      paths.forEach(function (p) {
+        var slot = el('div', 'sh-file-slot');
+        box.appendChild(slot);
+        checkFile(p).then(guard(function (ok) {
+          if (!ok || !slot.isConnected) { if (slot.isConnected) slot.remove(); return; }
+          var card = fileCard(p);
+          slot.replaceWith(card);
+          try { if (typeof loadPdfInline === 'function') loadPdfInline(card); } catch (_) {}
+          try { if (typeof loadCsvInline === 'function') loadCsvInline(card); } catch (_) {}
+        }));
+      });
+    });
+  }
+  // Files (left bar): a folder's page lists its newest finished files first (PDF, pictures,
+  // documents...), each with Open and Download, above the screen's own folder details.
+  function wrapFolderDetail() {
+    var orig = window._renderWorkspaceDetail;
+    if (typeof orig !== 'function' || orig.__shWrapped2) return;
+    var w = function (ws) {
+      var r = orig.apply(this, arguments);
+      try { folderFiles(ws); } catch (_) {}
+      return r;
+    };
+    w.__shWrapped2 = true;
+    window._renderWorkspaceDetail = w;
+  }
+  function folderFiles(ws) {
+    var body = byId('workspaceDetailBody');
+    var wrap = body && q('.main-view-content', body);
+    if (!wrap || !ws || !ws.path) return;
+    var card = el('div', 'detail-card sh-folder-files', '<div class="detail-card-title">Files</div><div class="sh-ff-list"><div class="sh-ff-note">Looking…</div></div>');
+    wrap.insertBefore(card, wrap.firstChild);
+    var path = ws.path;
+    fetchJson('api/shamash/files?path=' + encodeURIComponent(path)).then(function (d) {
+      if (!card.isConnected) return;
+      var list = q('.sh-ff-list', card);
+      var files = (d && d.files) || [];
+      if (!files.length) { list.innerHTML = '<div class="sh-ff-note">No PDFs, pictures or documents in this folder yet.</div>'; return; }
+      list.innerHTML = '';
+      files.forEach(function (f) {
+        var kind = kindOf(f.path);
+        var row = el('div', 'sh-ff-row',
+          '<span class="sh-file-icon">' + svg(KIND_ICON[kind] || 'doc', 16) + '</span>' +
+          '<a class="sh-ff-main" target="_blank" rel="noopener"><span class="sh-ff-name"></span><span class="sh-ff-meta"></span></a>' +
+          '<a class="sh-file-btn sh-ff-dl" title="Download">' + svg('download', 15) + '<span>Download</span></a>');
+        q('.sh-ff-name', row).textContent = f.name;
+        q('.sh-ff-meta', row).textContent = [f.folder, ago(f.mtime)].filter(Boolean).join(' · ');
+        q('.sh-ff-main', row).href = mediaUrl(f.path, '&inline=1');
+        q('.sh-ff-main', row).title = f.path;
+        var dl = q('.sh-ff-dl', row);
+        dl.href = mediaUrl(f.path, '&download=1');
+        dl.setAttribute('download', f.name);
+        list.appendChild(row);
+      });
+    }).catch(function () { var l = q('.sh-ff-list', card); if (l && card.isConnected) l.innerHTML = '<div class="sh-ff-note">Could not read this folder right now.</div>'; });
+  }
+
+  function watchFileCards() {
+    var root = byId('msgInner');
+    if (!root || root.__shFiles || !window.MutationObserver) return;
+    root.__shFiles = true;
+    new MutationObserver(function (recs) {
+      for (var i = 0; i < recs.length; i++) {
+        var t = recs[i].target;
+        if (t && t.closest && t.closest('.sh-files')) continue;   // our own cards changing
+        clearTimeout(cardsTimer);
+        cardsTimer = setTimeout(guard(scanReplies), 450);
+        return;
+      }
+    }).observe(root, { childList: true, subtree: true });
+    setTimeout(guard(scanReplies), 600);
+  }
+
   function syncSoon() { clearTimeout(syncTimer); syncTimer = setTimeout(guard(sync), 120); }
   function watchShell() {
     if (!window.MutationObserver) return;
@@ -1013,7 +1590,12 @@
     watchShell();
     watchProfiles();
     D.addEventListener('click', onGlobalClick, true);
-    D.addEventListener('keydown', function (e) { if (e.key === 'Escape') { closeMenu(); if (sitesOpen) closeSites(); } });
+    D.addEventListener('keydown', function (e) { if (e.key === 'Escape') { var wasMenu = menuEl && !menuEl.hidden; closeMenu(); if (pageKind && !wasMenu) closePage(); } });
+    wrapRecents();
+    watchChatLoading();
+    buildPlus();
+    watchFileCards();
+    wrapFolderDetail();
     var lastW = window.innerWidth;
     window.addEventListener('resize', function () { if (window.innerWidth !== lastW) { lastW = window.innerWidth; closeMenu(); } syncSoon(); });
     refreshProfiles();

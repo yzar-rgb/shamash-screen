@@ -28,15 +28,27 @@ body.sh-v2 .sidebar > .panel-view.active { flex: 1 1 auto; min-height: 0; }
 .sh-nav-item.active svg { color: var(--text); }
 .sh-nav-item[data-sh-nav="new"] svg { color: var(--accent-text); }
 
-/* Recents: the chat list as it is, with Claude's quiet label; the search box shows only for
-   Search, Chats and Projects */
+/* Recents: the chat list as it is, with Claude's quiet label. Always the same list: the search box,
+   the "App chats / Other chats" and "All / Unassigned" pills are leftovers (Joseph, Dec 3): hidden,
+   code stays (the retired switch shows them). Search, Chats and Projects are pages in the main area. */
 .sh-recents-head { padding: 14px 18px 4px; font-size: 12px; font-weight: 500; color: var(--muted); }
 body.sh-v2 #panelChat > .panel-head { display: none !important; }
-body.sh-v2:not(.sh-chat-search) #panelChat > .session-search,
-body.sh-v2:not(.sh-chat-search) #sessionList > .session-source-tabs,
-body.sh-v2:not(.sh-chat-search) #sessionList > .project-bar { display: none !important; }
-body.sh-v2.sh-chat-search .sh-recents-head { padding-top: 8px; }
+html:not(.sh-show-retired) body.sh-v2 #panelChat > .session-search,
+html:not(.sh-show-retired) body.sh-v2 #sessionList > .session-source-tabs,
+html:not(.sh-show-retired) body.sh-v2 #sessionList > .project-bar { display: none !important; }
 body.sh-v2 #panelChat > .session-search { padding-top: 4px; }
+/* Recents rows come in with a short fade only (the screen's own tilt-and-slide made the list move) */
+body.sh-v2 #sessionList .session-item.session-list-flip-enter { animation: sh-fade-in .16s ease-out backwards !important; }
+/* no seconds / hours label on every chat in Recents (Claude shows titles only) */
+body.sh-v2 #sessionList .session-time { display: none !important; }
+
+/* ---------- small clutter folded away (Joseph, Dec 3): hidden, code stays ---------- */
+/* the floating "<" tab on the right edge (the folder panel opens from + > This chat's folder) */
+body.sh-v2 #btnWorkspacePanelEdgeToggle { display: none !important; }
+/* the message-count chip next to the chat title */
+body.sh-v2 #appTitlebarSub { display: none !important; }
+/* the "to response" pills under every reply */
+body.sh-v2 .msg-question-jump-btn.session-jump-btn--inline { display: none !important; }
 
 /* the account button, bottom-left */
 .sh-account { flex-shrink: 0; position: relative; display: flex; align-items: center; gap: 10px; margin: 6px 8px 10px; padding: 8px;
@@ -80,14 +92,16 @@ body.sh-v2 #panelChat > .session-search { padding-top: 4px; }
 .sh-look-swatch { position: relative; width: 34px; height: 22px; border-radius: 6px; border: 1px solid; overflow: hidden; }
 .sh-look-swatch > span { position: absolute; right: 4px; bottom: 4px; width: 9px; height: 9px; border-radius: 50%; }
 
-/* ---------- "Mac connected" tag, top right ---------- */
-.sh-mac-tag { display: inline-flex; align-items: center; gap: 6px; height: 26px; margin-right: 6px; padding: 0 10px; border-radius: 999px;
-  border: 1px solid var(--border2, var(--border)); background: transparent; color: var(--muted); font: inherit; font-size: 12px; cursor: pointer; white-space: nowrap; }
+/* ---------- "Mac connected" tag: top RIGHT corner, small and quiet (dot + short word, muted) ---------- */
+.sh-mac-tag { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 8px; border: 0; border-radius: 6px;
+  background: transparent; color: var(--muted); font: inherit; font-size: 11.5px; font-weight: 400; cursor: pointer; white-space: nowrap;
+  opacity: .85; -webkit-app-region: no-drag; transition: opacity .15s, background .15s; }
 .sh-mac-tag[hidden] { display: none !important; }
-.sh-mac-tag.up { color: var(--success, #3FB48C); border-color: rgba(var(--accent-rgb, 63,180,140), .35); background: rgba(var(--accent-rgb, 63,180,140), .08); }
-.sh-mac-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--muted); flex-shrink: 0; }
+.sh-mac-dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--muted); flex-shrink: 0; }
 .sh-mac-tag.up .sh-mac-dot, .sh-mac-dot.up { background: var(--success, #3FB48C); }
-@media (max-width: 640px) { .sh-mac-tag .sh-mac-text { display: none; } .sh-mac-tag { padding: 0 8px; } }
+@media (min-width: 641px) { body.sh-v2 .app-titlebar > .sh-mac-tag { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); } }
+@media (max-width: 640px) { .sh-mac-tag .sh-mac-text { display: none; } .sh-mac-tag { width: 32px; height: 32px; justify-content: center; padding: 0; } }
+@media (hover: hover) { .sh-mac-tag:hover { opacity: 1; background: var(--hover-bg); } }
 
 /* ---------- Sites page ---------- */
 .sh-sites { position: absolute; inset: 0; z-index: 30; overflow: auto; background: var(--bg); }
@@ -111,6 +125,126 @@ body.sh-v2 .main { position: relative; }
   color: var(--text) !important; font-size: 13px; text-decoration: none; }
 .sh-site-open.off { opacity: .5; pointer-events: none; }
 @media (max-width: 640px) { .sh-sites-inner { padding: 24px 14px 40px; } .sh-site { flex-wrap: wrap; } }
+/* a page comes in with a short fade (no slide, nothing else moves) */
+.sh-page.sh-page-in { animation: sh-fade-in .16s ease-out; }
+@keyframes sh-fade-in { from { opacity: 0; } to { opacity: 1; } }
+.sh-page-btn { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 14px 0 11px; border-radius: 9px;
+  border: 1px solid var(--border2, var(--border)); background: var(--surface); color: var(--text); font: inherit; font-size: 13.5px; cursor: pointer; }
+.sh-page-btn svg { color: var(--muted); }
+
+/* ---------- Chats page (Claude's): search box + list of chats with when ---------- */
+.sh-search { display: flex; align-items: center; gap: 10px; margin: 18px 0 10px; padding: 0 14px; height: 44px; border-radius: 12px;
+  border: 1px solid var(--border2, var(--border)); background: var(--surface); color: var(--muted); cursor: text; }
+.sh-search:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-bg); }
+.sh-search-input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: transparent; color: var(--text); font: inherit; font-size: 15px; }
+.sh-search-input::-webkit-search-cancel-button { opacity: .5; }
+.sh-chats-filter { margin: 2px 0 6px; }
+.sh-chats-filter[hidden] { display: none; }
+.sh-chip-back { border: 0; background: transparent; padding: 4px 0; color: var(--muted); font: inherit; font-size: 13px; cursor: pointer; }
+.sh-chats-meta { min-height: 18px; padding: 4px 2px 8px; font-size: 12.5px; color: var(--muted); }
+.sh-chats-rows { display: flex; flex-direction: column; border-top: 1px solid var(--border); }
+.sh-chat-row { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; width: 100%; padding: 13px 10px; border: 0; border-bottom: 1px solid var(--border);
+  background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer; border-radius: 0; transition: background .12s; }
+.sh-chat-title { font-size: 15px; font-weight: 500; line-height: 1.3; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sh-chat-when { font-size: 12.5px; color: var(--muted); }
+.sh-chat-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.sh-chats-rows > .sh-sites-empty { margin-top: 14px; }
+.sh-chats-more { padding: 16px 2px 0; }
+.sh-chats-other { border: 0; background: transparent; padding: 6px 0; color: var(--muted); font: inherit; font-size: 13px; cursor: pointer; }
+
+/* ---------- Projects page ---------- */
+.sh-proj-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+.sh-proj-grid > .sh-sites-empty { grid-column: 1 / -1; }
+.sh-proj { position: relative; display: flex; align-items: stretch; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.sh-proj-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 16px 8px 16px 16px; border: 0; background: transparent;
+  color: var(--text); font: inherit; text-align: left; cursor: pointer; border-radius: 12px 0 0 12px; }
+.sh-proj-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); flex-shrink: 0; }
+.sh-proj-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.sh-proj-name { font-size: 15px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sh-proj-meta { font-size: 12.5px; color: var(--muted); }
+.sh-proj-more { width: 40px; border: 0; background: transparent; color: var(--muted); cursor: pointer; border-radius: 0 12px 12px 0; }
+@media (max-width: 640px) { .sh-page-btn span { display: none; } .sh-page-btn { padding: 0 9px; } .sh-chat-row { padding: 14px 6px; } }
+@media (hover: hover) {
+  .sh-page-btn:hover { background: var(--hover-bg); }
+  .sh-chat-row:hover { background: var(--hover-bg); }
+  .sh-chip-back:hover, .sh-chats-other:hover { color: var(--text); }
+  .sh-proj:hover { border-color: var(--border2, var(--border)); }
+  .sh-proj-open:hover, .sh-proj-more:hover { background: var(--hover-bg); }
+}
+
+/* ---------- message box: one "+" on the left (Claude's) ---------- */
+html.sh-plus-on .composer-left > #btnAttach,
+html.sh-plus-on .composer-left > #btnSavedPrompts { display: none !important; }
+html.sh-plus-on .composer-left > .composer-divider { display: none !important; }
+.sh-plus { order: -1; display: inline-flex; align-items: center; justify-content: center; flex: none; width: 32px; height: 32px; padding: 0;
+  border: 1px solid var(--border2, var(--border)); border-radius: 9px; background: transparent; color: var(--text2, var(--text)); cursor: pointer;
+  transition: background .12s, color .12s; }
+.sh-plus.open { background: var(--hover-bg); color: var(--text); }
+@media (max-width: 640px) { .sh-plus { width: 36px; height: 36px; border-radius: 10px; } }
+@media (hover: hover) { .sh-plus:hover { background: var(--hover-bg); color: var(--text); } }
+.sh-menu[data-kind="plus"] { min-width: 264px; }
+/* Saved prompts opened from the + menu: shown at every width (the screen hides it on phones) */
+html.sh-plus-on #savedPromptsPopup[style*="flex"] { display: flex !important; z-index: 1300; }
+@media (max-width: 640px) { html.sh-plus-on #savedPromptsPopup { left: 0; right: 0; min-width: 0; max-width: none; } }
+
+/* ---------- switching chats: a light skeleton, then a short fade ---------- */
+#msgInner > .sh-skel { display: flex; flex-direction: column; gap: 12px; max-width: 800px; margin: 0 auto; padding: 32px 24px; width: 100%; box-sizing: border-box;
+  animation: sh-skel-in .2s ease-out; }
+.sh-skel-user { align-self: flex-end; width: 42%; height: 40px; border-radius: 14px; background: var(--surface2, var(--hover-bg)); margin: 6px 0 10px; }
+.sh-skel-user.short { width: 28%; margin-top: 22px; }
+.sh-skel-line { height: 12px; border-radius: 6px; background: var(--surface2, var(--hover-bg)); animation: sh-skel-pulse 1.4s ease-in-out infinite; }
+.sh-skel-line.w90 { width: 90%; } .sh-skel-line.w85 { width: 85%; } .sh-skel-line.w75 { width: 75%; } .sh-skel-line.w60 { width: 60%; } .sh-skel-line.w40 { width: 40%; }
+@keyframes sh-skel-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes sh-skel-pulse { 0%, 100% { opacity: .55; } 50% { opacity: .9; } }
+#msgInner.sh-fade-in > * { animation: sh-fade-in .18s ease-out; }
+@media (prefers-reduced-motion: reduce) { #msgInner > .sh-skel, .sh-skel-line, #msgInner.sh-fade-in > *, .sh-page.sh-page-in { animation: none; } }
+
+/* ---------- files in replies: cards with a preview and Download (Claude's) ---------- */
+.sh-files { display: flex; flex-direction: column; gap: 10px; margin: 14px 0 4px; }
+.sh-file-slot { display: none; }
+.sh-file { border: 1px solid var(--border2, var(--border)); border-radius: 12px; background: var(--surface); overflow: hidden; max-width: 560px;
+  animation: sh-fade-in .18s ease-out; }
+.sh-file-head { display: flex; align-items: center; gap: 12px; padding: 10px 10px 10px 12px; }
+.sh-file-icon { display: inline-flex; width: 36px; height: 36px; align-items: center; justify-content: center; border-radius: 9px; flex-shrink: 0;
+  background: var(--accent-bg); color: var(--accent-text); }
+.sh-file-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1; }
+.sh-file-name { font-size: 14px; font-weight: 500; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sh-file-kind { font-size: 12px; color: var(--muted); }
+.sh-file-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.sh-file-btn { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--border2, var(--border));
+  background: var(--bg); color: var(--text) !important; font-size: 13px; font-weight: 500; text-decoration: none !important; white-space: nowrap; }
+.sh-file-btn svg { color: var(--muted); }
+.sh-file-preview { border-top: 1px solid var(--border); background: var(--bg); }
+.sh-file-preview .msg-artifact-image { display: block !important; width: 100% !important; max-width: none !important; margin: 0 !important; text-align: center; background: var(--surface2, var(--bg)); }
+.sh-file-preview img.msg-media-img { display: block !important; max-width: 100% !important; max-height: 420px !important; width: auto !important; height: auto; margin: 0 auto !important; border-radius: 0 !important; cursor: zoom-in; }
+.sh-file-preview .msg-artifact-download { display: none !important; }   /* the card's own Download is above */
+.sh-file-preview .pdf-preview-wrap { margin: 0; border: 0; border-radius: 0; max-width: none; }
+.sh-file-preview .pdf-preview-header { display: none; }                  /* name + Download are in the card head */
+.sh-file-preview .pdf-preview-body { max-height: 440px; overflow: auto; padding: 10px; }
+.sh-file-preview .pdf-preview-canvas { display: block; width: 100%; height: auto; margin: 0 auto 10px; border-radius: 4px; box-shadow: 0 1px 4px rgba(0,0,0,.18); }
+.sh-file-preview .pdf-preview-load, .sh-file-preview .pdf-preview-fallback { padding: 14px; font-size: 13px; color: var(--muted); }
+.sh-file-preview .pdf-preview-load .pdf-download-link { display: none; }
+.sh-file-preview video, .sh-file-preview audio { display: block; width: 100%; }
+@media (max-width: 640px) {
+  .sh-file { max-width: none; }
+  .sh-file-head { flex-wrap: wrap; }
+  .sh-file-actions { width: 100%; }
+  .sh-file-btn { flex: 1; justify-content: center; height: 38px; }
+  .sh-file-preview .pdf-preview-body { max-height: 360px; }
+}
+@media (hover: hover) { .sh-file-btn:hover { background: var(--hover-bg); } }
+/* Files: a folder's newest files, above its details */
+.sh-folder-files { margin-bottom: 12px; }
+.sh-ff-list { display: flex; flex-direction: column; }
+.sh-ff-note { padding: 8px 0; font-size: 13px; color: var(--muted); }
+.sh-ff-row { display: flex; align-items: center; gap: 12px; padding: 9px 0; border-top: 1px solid var(--border); }
+.sh-ff-row:first-child { border-top: 0; }
+.sh-ff-row .sh-file-icon { width: 32px; height: 32px; }
+.sh-ff-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; color: var(--text) !important; text-decoration: none !important; }
+.sh-ff-name { font-size: 14px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sh-ff-meta { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 640px) { .sh-ff-dl span { display: none; } .sh-ff-dl.sh-file-btn { flex: none; width: 40px; height: 36px; padding: 0; justify-content: center; } }
+@media (hover: hover) { .sh-ff-main:hover .sh-ff-name { text-decoration: underline; } }
 
 /* ---------- Settings: our pages, the Advanced fold, retired settings ---------- */
 .sh-retired { display: none !important; }
