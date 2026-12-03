@@ -4,7 +4,7 @@
 @font-face { font-family: "Instrument Serif"; src: url(InstrumentSerif-Regular.woff2) format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
 @font-face { font-family: "Instrument Serif"; src: url(InstrumentSerif-Italic.woff2) format("woff2"); font-weight: 400; font-style: italic; font-display: swap; }
 
-:root[data-skin="shamash"], :root[data-skin="quietflame"], :root[data-skin="candlelight"], :root[data-skin="desk"] {
+:root[data-skin="shamash"], :root[data-skin="quietflame"], :root[data-skin="candlelight"], :root[data-skin="desk"], :root[data-skin="paper"], :root[data-skin="auto"] {
   --font-ui: Geist, -apple-system, "Segoe UI", system-ui, sans-serif;
   --font-conversation: var(--font-ui);
   --sh-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -65,3 +65,32 @@ html.sh-look #mainSettings #themePickerGrid .theme-pick-btn:hover { border-color
 .sh-theme-note[hidden] { display: none; }
 /* skin picker: our 4 looks first, then a small label over the other skins */
 #skinPickerGrid .sh-skin-more { grid-column: 1 / -1; margin: 8px 0 0; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+
+
+/* ---- Paper (light, warm cream, closest to Claude's own) and Auto (Desk by day, Glow by night) ----
+   Added Dec 2, 2026 (redesign part 1). Colours: looks.js. */
+:root[data-skin="paper"] { --sh-flame: #D97757; color-scheme: light; }
+:root[data-skin="paper"] img.shamash-mark { content: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2.5c2.6 3.1 5.4 5.9 5.4 10a5.4 5.4 0 0 1-10.8 0c0-2.6 1.5-4.3 2.6-5.8.3 1.7 1.3 2.8 2.5 3.2C11.3 7.2 11.4 4.7 12 2.5z' fill='%23D97757'/%3E%3C/svg%3E"); }
+:root[data-skin="auto"]:not(.dark) { --sh-flame: #1E7A5F; color-scheme: light; }
+:root[data-skin="auto"]:not(.dark) img.shamash-mark { content: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2.5c2.6 3.1 5.4 5.9 5.4 10a5.4 5.4 0 0 1-10.8 0c0-2.6 1.5-4.3 2.6-5.8.3 1.7 1.3 2.8 2.5 3.2C11.3 7.2 11.4 4.7 12 2.5z' fill='%231E7A5F'/%3E%3C/svg%3E"); }
+:root[data-skin="paper"] .empty-logo .shamash-mark, :root[data-skin="auto"]:not(.dark) .empty-logo .shamash-mark { filter: none; }
+:root[data-skin="paper"] .empty-state, :root[data-skin="auto"]:not(.dark) .empty-state { background: none; }
+/* Paper: book-style serif greeting, like Claude's */
+:root[data-skin="paper"] .sh-home-greeting, :root[data-skin="paper"] .empty-state h2, :root[data-skin="paper"] .sh-bar-brand span { font-family: var(--sh-serif) !important; font-weight: 400 !important; letter-spacing: 0 !important; }
+:root[data-skin="paper"] .sh-bar-brand span { font-size: 19px; }
+/* both light: keep text readable everywhere (same rules as Desk) */
+:root[data-skin="paper"] ::selection { background: rgba(201, 100, 66, .2); color: #1F1E1B; }
+:root[data-skin="paper"] .send-btn:not(:disabled) { background: #C96442; color: #fff; }
+:root[data-skin="paper"] .send-btn:disabled, :root[data-skin="auto"]:not(.dark) .send-btn:disabled { background: #E4E2DA; color: #8A8F8B; opacity: 1; }
+:root[data-skin="auto"]:not(.dark) .send-btn:not(:disabled) { background: #16241D; color: #fff; }
+:root[data-skin="paper"] .msg-body pre, :root[data-skin="paper"] pre { background: #F3F1EA; color: #1F1E1B; border-color: #E6E2D6; }
+:root[data-skin="auto"]:not(.dark) .msg-body pre, :root[data-skin="auto"]:not(.dark) pre { background: #F1F0EB; color: #161816; border-color: #E3E1D9; }
+:root[data-skin="paper"] :not(pre) > code { background: #EFEDE4; color: #6E3416; }
+:root[data-skin="auto"]:not(.dark) :not(pre) > code { background: #ECEAE3; color: #24372D; }
+:root[data-skin="paper"] .composer-box { background: #FFFFFF; border-color: #D9D4C5; box-shadow: 0 1px 3px rgba(31, 30, 27, .05); }
+:root[data-skin="auto"]:not(.dark) .composer-box { background: #FFFFFF; border-color: #D6D3C9; box-shadow: 0 1px 2px rgba(22, 24, 22, .04); }
+:root[data-skin="paper"] #msg, :root[data-skin="auto"]:not(.dark) #msg { color: #1F1E1B; }
+:root[data-skin="paper"] #msg::placeholder, :root[data-skin="auto"]:not(.dark) #msg::placeholder { color: #6E6A61; }
+:root[data-skin="paper"] .send-btn.stop:not(:disabled), :root[data-skin="paper"] .send-btn.interrupt:not(:disabled),
+:root[data-skin="auto"]:not(.dark) .send-btn.stop:not(:disabled), :root[data-skin="auto"]:not(.dark) .send-btn.interrupt:not(:disabled) { background: var(--danger); color: #fff; }
+:root[data-skin="paper"] .skin-pick-btn.active, :root[data-skin="paper"] .theme-pick-btn.active { border-color: #C96442 !important; box-shadow: 0 0 0 1px #C96442 !important; }

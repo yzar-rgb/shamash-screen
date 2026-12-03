@@ -565,6 +565,33 @@ def patch_pdf_preview():
     p.write_text(t, encoding="utf-8")
 
 
+# ---------------------------------------------------------------- Shamash routes (redesign part 1)
+# /api/shamash/sites and /api/shamash/status for the Claude-style shell (Sites page, "Mac connected"
+# tag, "Update ready" line). Read-only, behind the screen's own sign-in like every /api/ path.
+EXTRA_HOOK = (
+    '    if parsed.path.startswith("/api/shamash/"):\n'
+    '        from api.shamash_extra import handle as _shamash_extra\n'
+    '        return _shamash_extra(handler, parsed)\n\n'
+)
+
+
+def patch_extra_routes():
+    shutil.copy2(HERE / "api" / "shamash_extra.py", ROOT / "api" / "shamash_extra.py")
+    p = ROOT / "api" / "routes.py"
+    t = p.read_text(encoding="utf-8")
+    if "api.shamash_extra" not in t:
+        anchor = ('    proxy_result = _handle_extension_sidecar_proxy(handler, parsed, "GET")\n'
+                  '    if proxy_result is not False:\n'
+                  '        return proxy_result\n\n')
+        i = t.find('def handle_get(handler, parsed) -> bool:')
+        k = t.find(anchor, i)
+        if i < 0 or k < 0:
+            raise SystemExit("patch_extra_routes: upstream handle_get changed, look again")
+        k += len(anchor)
+        t = t[:k] + EXTRA_HOOK + t[k:]
+        p.write_text(t, encoding="utf-8")
+
+
 def main():
     if "--check" in sys.argv:
         left = leftovers()
@@ -590,6 +617,7 @@ def main():
     patch_rare_words()
     patch_login_page()
     patch_pdf_preview()
+    patch_extra_routes()
     left = leftovers()
     print(f"Rebranded. Visible 'Hermes' left: {len(left)}")
     for h in left[:40]:

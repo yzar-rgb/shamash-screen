@@ -86,3 +86,23 @@ html.sh-opts .composer-mobile-config-panel > #profileChipWrap .composer-profile-
 
 /* a chat opened from the Home is loading: the Home steps aside so "Loading conversation..." shows */
 html.sh-home-loading #shHome { display: none !important; }
+
+
+/* ---------- Paper (Dec 2): Claude-like: small flame beside a book-serif greeting, centered ---------- */
+:root[data-skin="paper"] .sh-home-head { display: block; }
+:root[data-skin="paper"] .sh-home-flame { display: inline-block; vertical-align: middle; margin-right: 12px; }
+:root[data-skin="paper"] .sh-home-flame img { width: 34px; height: 34px; }
+:root[data-skin="paper"] .sh-home-greet { display: inline-block; vertical-align: middle; font-family: var(--sh-serif); font-weight: 400; font-size: 44px; letter-spacing: -.01em; }
+:root[data-skin="paper"] .sh-chip { border-radius: 9px; background: #FFFFFF; border-color: #E6E2D6; color: #3D3A33; }
+:root[data-skin="paper"] .sh-chip:hover { background: #F3F1EA; color: #1F1E1B; }
+
+/* ---------- Auto (Dec 2): Glow's Home at night, Desk's by day ---------- */
+html[data-skin="auto"].dark .sh-home-flame { display: block; margin-bottom: 6px; }
+html[data-skin="auto"].dark .sh-home-flame img { filter: drop-shadow(0 0 22px rgba(63, 180, 140, .45)); }
+html[data-skin="auto"].dark .sh-home-greet { font-size: 28px; font-weight: 600; }
+html[data-skin="auto"]:not(.dark) .sh-home-head { display: block; }
+html[data-skin="auto"]:not(.dark) .sh-home-flame { display: inline-block; vertical-align: middle; margin-right: 10px; }
+html[data-skin="auto"]:not(.dark) .sh-home-flame img { width: 28px; height: 28px; }
+html[data-skin="auto"]:not(.dark) .sh-home-greet { display: inline-block; vertical-align: middle; font-size: 30px; font-weight: 600; letter-spacing: -.025em; }
+html[data-skin="auto"]:not(.dark) .sh-chip { border-radius: 8px; background: #FFFFFF; color: #3E433F; height: 32px; padding: 0 13px; }
+@media (max-width: 640px) { :root[data-skin="paper"] .sh-home-greet { font-size: 34px; } }

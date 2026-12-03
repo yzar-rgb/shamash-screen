@@ -1,42 +1,126 @@
-/* Shamash layout: see shamash/README.md
-   The new strip (Home, Chats, Work, Brain, More), the section row at the top of the side
-   list, the More tools menu, the phone tab bar and the Settings "Advanced" fold.
+/* Shamash layout v2 (redesign part 1, option B): see shamash/README.md and layout.js.
+   The Claude-style left bar, account menu, Customize menu, Sites page, "Mac connected" tag,
+   the Settings pages and Advanced fold, and Claude-style chat details.
    Colours come from the page's own tokens so every look (shamash/ui/looks.*) applies. */
 
-/* ---------- strip: the old one-icon-per-panel buttons stay in the page, hidden ---------- */
-body.sh-layout .rail > .nav-tab:not([data-panel="settings"]) { display: none !important; }
-.sh-rail-sections { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 100%; }
-.rail .sh-sec { width: 42px; height: 46px; flex-direction: column; gap: 3px; border-radius: 10px; }
-.rail .sh-sec .sh-sec-label { font-size: 9.5px; font-weight: 600; letter-spacing: .01em; line-height: 1; }
-.rail .sh-sec.open { color: var(--text); background: var(--hover-bg); }
-.sh-rail-sep { width: 22px; height: 1px; margin: 4px 0; background: var(--border); }
+/* ---------- the old strip and the phone icon row stay in the page, hidden ---------- */
+body.sh-v2 .rail { display: none !important; }
+body.sh-v2 .sidebar > .sidebar-nav { display: none !important; }
+body.sh-v2 .sidebar { display: flex; flex-direction: column; background: var(--sidebar); }
+body.sh-v2 .sidebar > .panel-view { margin-left: 0 !important; }
+body.sh-v2 .sidebar > .panel-view.active { flex: 1 1 auto; min-height: 0; }
 
-/* ---------- section row at the top of the side list (Work, Brain) ---------- */
-.sh-subnav { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 12px 9px; border-bottom: 1px solid var(--border); flex-shrink: 0; }
-.sh-subnav[hidden] { display: none !important; }
-.sh-pill { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: 999px;
-  border: 1px solid var(--border2, var(--border)); background: transparent; color: var(--muted);
-  font: inherit; font-size: 12px; font-weight: 500; cursor: pointer; white-space: nowrap; transition: color .15s, background .15s, border-color .15s; }
-.sh-pill:hover { color: var(--text); background: var(--hover-bg); }
-.sh-pill.active { color: var(--accent-text); background: var(--accent-bg); border-color: var(--accent-bg-strong, var(--accent-bg)); }
-.sh-pill svg { flex-shrink: 0; }
+/* ---------- the bar ---------- */
+.sh-bar { flex-shrink: 0; padding: 10px 8px 6px; }
+.sh-bar-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 2px 4px 10px 6px; }
+.sh-bar-brand { display: inline-flex; align-items: center; gap: 8px; border: 0; background: transparent; color: var(--text);
+  font: inherit; font-size: 16px; font-weight: 600; letter-spacing: -.01em; cursor: pointer; padding: 4px 2px; border-radius: 8px; }
+.sh-bar-brand .sh-bar-flame { width: 18px; height: 18px; }
+.sh-bar-fold { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border: 0; border-radius: 8px;
+  background: transparent; color: var(--muted); cursor: pointer; }
+.sh-bar-fold:hover { background: var(--hover-bg); color: var(--text); }
+.sh-nav { display: flex; flex-direction: column; gap: 1px; }
+.sh-nav-item { display: flex; align-items: center; gap: 11px; width: 100%; height: 34px; padding: 0 10px; border: 0; border-radius: 8px;
+  background: transparent; color: var(--sidebar-text, var(--text2)); font: inherit; font-size: 14px; text-align: left; cursor: pointer;
+  transition: background .12s, color .12s; -webkit-tap-highlight-color: transparent; }
+.sh-nav-item svg { flex-shrink: 0; color: var(--muted); }
+.sh-nav-item:hover, .sh-nav-item.open { background: var(--hover-bg); color: var(--text); }
+.sh-nav-item.active { background: var(--hover-bg); color: var(--text); font-weight: 500; }
+.sh-nav-item.active svg, .sh-nav-item:hover svg { color: var(--text); }
+.sh-nav-item[data-sh-nav="new"] svg { color: var(--accent-text); }
 
-/* ---------- More tools menu ---------- */
-.sh-more { position: fixed; z-index: 1400; min-width: 236px; max-width: calc(100vw - 24px); padding: 6px;
+/* Recents: the chat list as it is, with Claude's quiet label; the search box shows only for
+   Search, Chats and Projects */
+.sh-recents-head { padding: 14px 18px 4px; font-size: 12px; font-weight: 500; color: var(--muted); }
+body.sh-v2 #panelChat > .panel-head { display: none !important; }
+body.sh-v2:not(.sh-chat-search) #panelChat > .session-search,
+body.sh-v2:not(.sh-chat-search) #sessionList > .session-source-tabs,
+body.sh-v2:not(.sh-chat-search) #sessionList > .project-bar { display: none !important; }
+body.sh-v2.sh-chat-search .sh-recents-head { padding-top: 8px; }
+body.sh-v2 #panelChat > .session-search { padding-top: 4px; }
+
+/* the account button, bottom-left */
+.sh-account { flex-shrink: 0; position: relative; display: flex; align-items: center; gap: 10px; margin: 6px 8px 10px; padding: 8px;
+  border: 0; border-radius: 10px; background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.sh-account:hover, .sh-account.open { background: var(--hover-bg); }
+.sh-avatar { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 50%;
+  background: var(--accent-bg-strong); color: var(--accent-text); font-size: 13px; font-weight: 600; flex-shrink: 0; }
+.sh-account-text { display: flex; flex-direction: column; min-width: 0; }
+.sh-account-name { font-size: 13.5px; font-weight: 500; }
+.sh-account-note { font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sh-account-dot { position: absolute; left: 30px; top: 8px; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--sidebar); }
+.sh-account-dot[hidden] { display: none; }
+
+/* folded bar (desktop): a small button brings it back */
+.sh-expand { display: none; align-items: center; justify-content: center; width: 32px; height: 32px; margin-left: 6px; border: 0; border-radius: 8px;
+  background: transparent; color: var(--muted); cursor: pointer; }
+.sh-expand:hover { background: var(--hover-bg); color: var(--text); }
+@media (min-width: 641px) { body.sh-v2.sh-folded .sh-expand { display: inline-flex; } }
+
+/* ---------- menus (Customize, account) ---------- */
+.sh-menu { position: fixed; z-index: 1400; min-width: 248px; max-width: calc(100vw - 16px); max-height: calc(100vh - 16px); overflow: auto; padding: 6px;
   background: var(--surface, var(--sidebar)); border: 1px solid var(--border2, var(--border)); border-radius: 12px;
-  box-shadow: 0 16px 40px rgba(0,0,0,.45), 0 0 0 1px rgba(0,0,0,.25); }
-.sh-more[hidden] { display: none !important; }
-.sh-more-title { padding: 6px 10px 6px; font-size: 11px; color: var(--muted); letter-spacing: .06em; text-transform: uppercase; }
-.sh-more-item { display: flex; align-items: center; gap: 11px; width: 100%; padding: 9px 10px; border: 0; border-radius: 8px;
+  box-shadow: 0 16px 40px rgba(0,0,0,.28), 0 0 0 1px rgba(0,0,0,.08); }
+.sh-menu[hidden] { display: none !important; }
+.sh-menu-head { padding: 8px 10px 6px; font-size: 12.5px; color: var(--muted); }
+.sh-menu-item { display: flex; align-items: center; gap: 11px; width: 100%; padding: 8px 10px; border: 0; border-radius: 8px;
   background: transparent; color: var(--text); font: inherit; font-size: 13.5px; text-align: left; cursor: pointer; }
-.sh-more-item:hover:not([disabled]), .sh-more-item:focus-visible { background: var(--hover-bg); outline: none; }
-.sh-more-item[disabled] { cursor: default; opacity: .55; }
-.sh-more-item svg { color: var(--muted); flex-shrink: 0; }
-.sh-more-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.sh-more-note { font-size: 11.5px; color: var(--muted); }
-.sh-more-phone-only { display: none; }
+.sh-menu-item:hover:not([disabled]), .sh-menu-item:focus-visible { background: var(--hover-bg); outline: none; }
+.sh-menu-item[disabled] { cursor: default; opacity: .55; }
+.sh-menu-item svg { color: var(--muted); flex-shrink: 0; }
+.sh-menu-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.sh-menu-note { font-size: 11.5px; color: var(--muted); }
+.sh-menu-check { color: var(--accent-text); font-size: 13px; }
+.sh-menu-update { background: var(--accent-bg); }
+.sh-menu-update svg { color: var(--accent-text); }
+.sh-menu-sub { margin-top: 4px; padding-top: 6px; border-top: 1px solid var(--border); }
+.sh-menu-sublabel { padding: 4px 10px 4px; font-size: 11px; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+.sh-look-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 4px 6px 6px; }
+.sh-look-tile { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 7px 4px 6px; border: 1px solid var(--border); border-radius: 9px;
+  background: transparent; color: var(--text2); font: inherit; font-size: 11.5px; cursor: pointer; }
+.sh-look-tile:hover { background: var(--hover-bg); }
+.sh-look-tile.active { border-color: var(--accent); color: var(--text); box-shadow: 0 0 0 1px var(--accent); }
+.sh-look-swatch { position: relative; width: 34px; height: 22px; border-radius: 6px; border: 1px solid; overflow: hidden; }
+.sh-look-swatch > span { position: absolute; right: 4px; bottom: 4px; width: 9px; height: 9px; border-radius: 50%; }
 
-/* ---------- Settings: everyday first, then one Advanced fold ---------- */
+/* ---------- "Mac connected" tag, top right ---------- */
+.sh-mac-tag { display: inline-flex; align-items: center; gap: 6px; height: 26px; margin-right: 6px; padding: 0 10px; border-radius: 999px;
+  border: 1px solid var(--border2, var(--border)); background: transparent; color: var(--muted); font: inherit; font-size: 12px; cursor: pointer; white-space: nowrap; }
+.sh-mac-tag[hidden] { display: none !important; }
+.sh-mac-tag.up { color: var(--success, #3FB48C); border-color: rgba(var(--accent-rgb, 63,180,140), .35); background: rgba(var(--accent-rgb, 63,180,140), .08); }
+.sh-mac-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--muted); flex-shrink: 0; }
+.sh-mac-tag.up .sh-mac-dot, .sh-mac-dot.up { background: var(--success, #3FB48C); }
+@media (max-width: 640px) { .sh-mac-tag .sh-mac-text { display: none; } .sh-mac-tag { padding: 0 8px; } }
+
+/* ---------- Sites page ---------- */
+.sh-sites { position: absolute; inset: 0; z-index: 30; overflow: auto; background: var(--bg); }
+.sh-sites[hidden] { display: none !important; }
+body.sh-v2 .main { position: relative; }
+.sh-sites-inner { max-width: 760px; margin: 0 auto; padding: 40px 24px 60px; }
+.sh-sites-head { display: flex; align-items: center; justify-content: space-between; }
+.sh-sites-head h2 { margin: 0; font-size: 26px; font-weight: 600; letter-spacing: -.02em; color: var(--text); }
+.sh-sites-close { display: inline-flex; width: 34px; height: 34px; align-items: center; justify-content: center; border: 0; border-radius: 8px; background: transparent; color: var(--muted); cursor: pointer; }
+.sh-sites-close:hover { background: var(--hover-bg); color: var(--text); }
+.sh-sites-sub { margin: 6px 0 22px; color: var(--muted); font-size: 14px; }
+.sh-sites-list { display: flex; flex-direction: column; gap: 8px; }
+.sh-sites-empty { padding: 28px; border: 1px dashed var(--border2, var(--border)); border-radius: 12px; color: var(--muted); text-align: center; font-size: 14px; }
+.sh-site { display: flex; align-items: center; gap: 14px; padding: 14px 14px 14px 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.sh-site-icon { display: inline-flex; width: 36px; height: 36px; align-items: center; justify-content: center; border-radius: 9px; background: var(--accent-bg); color: var(--accent-text); flex-shrink: 0; }
+.sh-site-body { flex: 1; min-width: 0; }
+.sh-site-name { font-size: 15px; font-weight: 500; color: var(--text); }
+.sh-site-meta { font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sh-site-actions { display: flex; align-items: center; gap: 6px; }
+.sh-site-copy { display: inline-flex; width: 32px; height: 32px; align-items: center; justify-content: center; border: 0; border-radius: 8px; background: transparent; color: var(--muted); cursor: pointer; }
+.sh-site-copy:hover { background: var(--hover-bg); color: var(--text); }
+.sh-site-open { display: inline-flex; align-items: center; gap: 5px; height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--border2, var(--border));
+  color: var(--text) !important; font-size: 13px; text-decoration: none; }
+.sh-site-open:hover { background: var(--hover-bg); }
+.sh-site-open.off { opacity: .5; pointer-events: none; }
+@media (max-width: 640px) { .sh-sites-inner { padding: 24px 14px 40px; } .sh-site { flex-wrap: wrap; } }
+
+/* ---------- Settings: our pages, the Advanced fold, retired settings ---------- */
+.sh-retired { display: none !important; }
+html.sh-show-retired .sh-retired { display: block !important; outline: 1px dashed var(--warning); }
 #settingsMenu .sh-adv-toggle { margin-top: 10px; padding-top: 12px; border-top: 1px solid var(--border); border-radius: 0 0 8px 8px; flex-wrap: wrap; row-gap: 2px; }
 #settingsMenu .sh-adv-toggle svg { transition: transform .15s; }
 #settingsMenu .sh-adv-toggle.open svg { transform: rotate(90deg); }
@@ -46,27 +130,32 @@ body.sh-layout .rail > .nav-tab:not([data-panel="settings"]) { display: none !im
 .sh-adv-fold[hidden] { display: none !important; }
 .sh-flash { animation: sh-flash 1.6s ease; border-radius: 8px; }
 @keyframes sh-flash { 0%, 40% { box-shadow: 0 0 0 2px var(--accent); } 100% { box-shadow: 0 0 0 2px transparent; } }
+.sh-mac-line { display: flex; align-items: center; gap: 9px; margin-top: 6px; font-size: 14px; color: var(--text); }
+.sh-mac-help { margin-top: 8px; font-size: 12.5px; line-height: 1.5; color: var(--muted); }
+/* the 6 looks first; other skins folded behind "More skins" */
+#skinPickerGrid:not(.sh-skins-open) .skin-pick-btn:not(.sh-look-btn) { display: none !important; }
+#skinPickerGrid .sh-skin-more { grid-column: 1 / -1; justify-self: start; margin: 6px 0 0; padding: 4px 0; border: 0; background: transparent;
+  font: inherit; font-size: 12px; color: var(--muted); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 
-/* ---------- phone: bottom tab bar ---------- */
-.sh-tabbar { display: none; }
+/* ---------- chat, Claude-style ---------- */
+/* no model or vendor name under replies (Joseph's rule: no vendor names on screen) */
+body.sh-v2 .msg-used-model-inline { display: none !important; }
+/* no name row above replies, like Claude */
+body.sh-v2 .msg-role.assistant { display: none !important; }
+/* the user's message: a quiet neutral bubble, like Claude's (not the accent colour) */
+body.sh-v2 .msg-row[data-role="user"] .msg-body { background: var(--surface2) !important; color: var(--text) !important; border-color: transparent !important; }
+body.sh-v2 .msg-row[data-role="user"] .msg-body a { color: var(--link) !important; }
+/* "Thought for 1m 45s": a quiet line you tap open */
+body.sh-v2 .tool-worklog-summary { color: var(--muted); font-size: 13px; }
+body.sh-v2 .tool-worklog-summary:hover { color: var(--text); }
+/* each step as a small card */
+body.sh-v2 .tool-worklog-list > * { border: 1px solid var(--border); border-radius: 10px; background: var(--surface); margin: 6px 0; padding: 6px 10px; }
+
+/* ---------- phone: the bar is the drawer from the menu button; no bottom tab bar ---------- */
 @media (max-width: 640px) {
-  :root { --sh-tabbar-h: 58px; }
-  .sh-tabbar { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 1300;
-    height: calc(var(--sh-tabbar-h) + env(safe-area-inset-bottom, 0px)); padding-bottom: env(safe-area-inset-bottom, 0px);
-    background: var(--sidebar); border-top: 1px solid var(--border); box-sizing: border-box; }
-  .sh-tab { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
-    border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 11px; font-weight: 500; cursor: pointer;
-    -webkit-tap-highlight-color: transparent; min-width: 0; }
-  .sh-tab.active, .sh-tab.open { color: var(--accent-text); }
-  .sh-tab .sh-sec-label { line-height: 1; }
-  /* the app fills the space above the bar, so the message box is never under it */
-  body.sh-layout .layout { margin-bottom: calc(var(--sh-tabbar-h) + env(safe-area-inset-bottom, 0px)); min-height: 0; }
-  body.sh-layout .sidebar { bottom: calc(var(--sh-tabbar-h) + env(safe-area-inset-bottom, 0px)) !important; }
-  /* the drawer's own row of panel icons is the same as the tab bar: hidden here */
-  body.sh-layout .sidebar > .sidebar-nav { display: none !important; }
-  body.sh-layout .sidebar .panel-view { margin-left: 0; }
-  body.sh-layout .sh-subnav { padding-right: 52px; }
-  .sh-more { left: 8px !important; right: 8px; top: auto !important; bottom: calc(var(--sh-tabbar-h) + env(safe-area-inset-bottom, 0px) + 8px); min-width: 0; }
-  .sh-more-item { padding: 12px 12px; font-size: 15px; }
-  .sh-more-phone-only { display: flex; }
+  .sh-bar-fold { display: none; }
+  .sh-bar { padding-top: 14px; }
+  .sh-nav-item { height: 42px; font-size: 15.5px; }
+  .sh-menu-item { padding: 11px 12px; font-size: 15px; }
+  .sh-account { margin-bottom: calc(10px + env(safe-area-inset-bottom, 0px)); }
 }

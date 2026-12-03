@@ -18337,6 +18337,10 @@ def handle_get(handler, parsed) -> bool:
     if proxy_result is not False:
         return proxy_result
 
+    if parsed.path.startswith("/api/shamash/"):
+        from api.shamash_extra import handle as _shamash_extra
+        return _shamash_extra(handler, parsed)
+
     if parsed.path.startswith("/session/static/"):
         # Strip the leading "/session" so _serve_static() sees a path that
         # starts with "/static/" (its required prefix). _serve_static enforces
