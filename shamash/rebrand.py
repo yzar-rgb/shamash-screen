@@ -577,6 +577,7 @@ EXTRA_HOOK = (
 
 def patch_extra_routes():
     shutil.copy2(HERE / "api" / "shamash_extra.py", ROOT / "api" / "shamash_extra.py")
+    shutil.copy2(HERE / "api" / "shamash_bots.py", ROOT / "api" / "shamash_bots.py")   # Bots page data (part 2)
     p = ROOT / "api" / "routes.py"
     t = p.read_text(encoding="utf-8")
     if "api.shamash_extra" not in t:

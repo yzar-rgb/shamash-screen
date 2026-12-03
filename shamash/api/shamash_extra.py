@@ -12,6 +12,8 @@ behind the screen's sign-in (api/auth.py check_auth runs before handle_get), so 
                            Mac link = the Mac's reverse tunnel on 127.0.0.1:2222 (server copy only).
                            Update note = $HERMES_HOME/shamash-update/ready.json, written by the weekly
                            update helper after it has prepared and tested a new version.
+  GET /api/shamash/bots    the Bots page (part 2): every "[bot:<name>]" scheduled job in every profile,
+                           with its plain words, last result and latest messages (api/shamash_bots.py).
   GET /api/shamash/files?path=<folder>
                            the newest finished files (PDF, pictures, documents, sound, video; up to 40)
                            inside one folder that Files already lists (or the last-used one); any other
@@ -182,6 +184,9 @@ def _files(folder: str) -> dict:
 
 def handle(handler, parsed) -> bool:
     path = parsed.path.rstrip("/")
+    if path == "/api/shamash/bots":
+        from api.shamash_bots import handle as _bots
+        return _bots(handler, parsed)
     if path == "/api/shamash/files":
         from urllib.parse import parse_qs
         folder = (parse_qs(parsed.query).get("path") or [""])[0]

@@ -313,5 +313,51 @@ body.sh-v2 .tool-worklog-list > * { border: 1px solid var(--border); border-radi
 .sh-conn-tech > summary { cursor: pointer; color: var(--muted); font-size: 13px; padding: 6px 0; }
 .sh-save-pw { margin-top: 8px; width: 100%; padding: 8px; font-weight: 600; }
 
+/* ---------- account menu: profiles first, like Claude's account switcher (part 2) ---------- */
+.sh-menu-profiles { padding-bottom: 4px; margin-bottom: 4px; border-bottom: 1px solid var(--border); }
+.sh-profile-item.current .sh-menu-label { font-weight: 500; }
+
+/* ---------- Bots page (part 2) ---------- */
+.sh-nav-item { position: relative; }
+.sh-nav-dot { position: absolute; right: 10px; top: 50%; width: 7px; height: 7px; margin-top: -3.5px; border-radius: 50%; background: var(--accent); }
+.sh-bots-list { display: flex; flex-direction: column; gap: 14px; }
+.sh-bot { border: 1px solid var(--border); border-radius: 14px; background: var(--surface); padding: 16px; }
+.sh-bot-head { display: flex; align-items: center; gap: 12px; }
+.sh-bot-headtext { min-width: 0; }
+.sh-bot-title { font-size: 16px; font-weight: 600; color: var(--text); }
+.sh-bot-profile { font-size: 12.5px; color: var(--muted); }
+.sh-bot-what { margin: 10px 0 4px; font-size: 14px; line-height: 1.45; color: var(--text2, var(--text)); }
+.sh-bot-routines { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
+.sh-routine { border: 1px solid var(--border); border-radius: 11px; padding: 12px 14px; background: var(--bg); }
+.sh-routine.alert { border-color: var(--error, #D44D4D); }
+.sh-routine-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.sh-routine-name { font-size: 14.5px; font-weight: 500; color: var(--text); min-width: 0; }
+.sh-routine-what { margin-top: 3px; font-size: 13px; color: var(--muted); line-height: 1.4; }
+.sh-routine-facts { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 3px; font-size: 13px; color: var(--text2, var(--text)); }
+.sh-routine-facts li { position: relative; padding-left: 14px; line-height: 1.4; }
+.sh-routine-facts li::before { content: ""; position: absolute; left: 2px; top: .62em; width: 5px; height: 5px; border-radius: 50%; background: var(--muted); opacity: .6; }
+.sh-routine-facts li.bad { color: var(--error, #D44D4D); }
+.sh-routine-facts li.bad::before { background: var(--error, #D44D4D); opacity: 1; }
+.sh-routine-alert { margin-top: 10px; padding: 8px 10px; border-radius: 8px; font-size: 13px; line-height: 1.4;
+  color: var(--text); background: color-mix(in srgb, var(--error, #D44D4D) 12%, transparent); }
+.sh-routine-alert[hidden] { display: none; }
+.sh-routine-msgs { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--border); }
+.sh-routine-msgs-head { font-size: 11px; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; }
+.sh-routine-msg { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 3px 0; font-size: 13px; }
+.sh-routine-msg-text { white-space: pre-line; color: var(--text); min-width: 0; overflow-wrap: anywhere; }
+.sh-routine-msg-when { flex-shrink: 0; font-size: 12px; color: var(--muted); }
+/* On/Off switch */
+.sh-switch { position: relative; flex-shrink: 0; width: 44px; height: 26px; border: 0; border-radius: 13px; padding: 0; cursor: pointer;
+  background: var(--border2, var(--border)); transition: background .15s; }
+.sh-switch[aria-checked="true"] { background: var(--accent); }
+.sh-switch-knob { position: absolute; left: 3px; top: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff;
+  box-shadow: 0 1px 3px rgba(0,0,0,.3); transition: transform .15s; }
+.sh-switch[aria-checked="true"] .sh-switch-knob { transform: translateX(18px); }
+.sh-switch:disabled { cursor: default; opacity: .5; }
+.sh-switch.busy { opacity: .6; }
+.sh-switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (max-width: 640px) { .sh-bot { padding: 14px 12px; } .sh-routine { padding: 12px; } .sh-routine-msg { flex-direction: column; gap: 1px; } }
+@media (prefers-reduced-motion: reduce) { .sh-switch, .sh-switch-knob { transition: none; } }
+
 /* phone: no Mac tag at all (Joseph asked for it top right on the Mac; on the phone it was a stray dot) */
 @media (max-width: 640px) { .sh-mac-tag { display: none !important; } }

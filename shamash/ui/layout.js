@@ -3,7 +3,7 @@
 // re-implemented or deleted: the original strip and phone icon row stay in the page (hidden),
 // every new button calls the same upstream functions (switchPanel, switchSettingsSection, ...).
 //   Left bar:  flame + Shamash, New chat, Search, Customize, Chats, Projects, Sites, Scheduled,
-//              Files, then Recents (the chat list); account button bottom-left (Settings, looks,
+//              Bots (part 2), Files, then Recents (the chat list); account button bottom-left (Settings, looks,
 //              profiles, more tools). Phone: the same bar as a drawer from the menu button.
 //   Settings:  General, Voice, Usage, Sign-in & privacy, Mac, then one closed Advanced fold.
 //   Retired (Joseph's yes, Dec 2 8:33 PM): Board, Task list tab, old chat-kind switches, gateway
@@ -71,7 +71,8 @@
     image: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/>',
     film: '<rect x="2" y="4" width="20" height="16" rx="2"/><path d="m10 9 5 3-5 3z"/>',
     music: '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
-    table: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 4v16"/>'
+    table: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 4v16"/>',
+    bot: '<rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 8V5"/><circle cx="12" cy="4" r="1"/><path d="M9 13.5v1M15 13.5v1"/><path d="M2 13v3M22 13v3"/>'
   };
   function svg(name, size) {
     size = size || 18;
@@ -124,6 +125,7 @@
     { id: 'projects', label: 'Projects', icon: 'projects', act: function () { goProjects(); } },
     { id: 'sites', label: 'Sites', icon: 'globe', act: function () { openSites(); } },
     { id: 'scheduled', label: 'Scheduled', icon: 'clock', panel: 'tasks' },
+    { id: 'bots', label: 'Bots', icon: 'bot', act: function () { openBots(); } },
     { id: 'files', label: 'Files', icon: 'folder', panel: 'workspaces' }
   ];
   var CUSTOMIZE = [
@@ -135,7 +137,7 @@
   var PANEL_NAV = { tasks: 'scheduled', workspaces: 'files', skills: 'customize', memory: 'customize', profiles: 'customize' };
 
   var bar = null, navBox = null, recentsHead = null, account = null, menuEl = null, menuKind = '', expandBtn = null, macTag = null;
-  // pageKind: which main-area page is open over the chat ('sites' | 'chats' | 'projects' | '')
+  // pageKind: which main-area page is open over the chat ('sites' | 'chats' | 'projects' | 'bots' | '')
   var pageKind = '', pageFromSearch = false;
 
   function navButton(item) {
@@ -290,7 +292,7 @@
   }
   function placeMenu(anchor, kind) {
     var m = menuEl;
-    m.style.left = m.style.top = m.style.bottom = m.style.width = '';
+    m.style.left = m.style.top = m.style.bottom = m.style.width = m.style.maxHeight = '';
     var r = anchor ? anchor.getBoundingClientRect() : { left: 12, right: 260, top: 200, bottom: 240, width: 248 };
     if (kind === 'plus') {   // opens upward from the "+" in the message box, like Claude's
       var w = m.offsetWidth || 260;
@@ -302,6 +304,7 @@
       m.style.left = Math.round(Math.max(8, r.left)) + 'px';
       m.style.width = Math.round(Math.max(248, Math.min(300, r.width))) + 'px';
       m.style.bottom = Math.round(window.innerHeight - r.top + 6) + 'px';
+      m.style.maxHeight = Math.round(Math.max(200, r.top - 14)) + 'px';
       return;
     }
     if (!isDesktop()) {
@@ -340,11 +343,42 @@
     });
     return wrap;
   }
+  // Profiles, Claude-style (part 2): always at the top of the account menu. The current profile has a
+  // check (Personal = the engine's "default"), then every other profile, then Manage profiles.
+  // Switching goes through the screen's own switchToProfile.
+  function profileSection(m, active) {
+    var ps = el('div', 'sh-menu-profiles', '<div class="sh-menu-sublabel">Profile</div>');
+    var list = ((profiles && profiles.profiles) || []).filter(function (p) { return p && p.name && p.visible !== false; });
+    if (!list.some(function (p) { return p.name === active; })) list.unshift({ name: active });
+    list.sort(function (a, b) {
+      if (a.name === 'default') return -1;
+      if (b.name === 'default') return 1;
+      return profileLabel(a.name).localeCompare(profileLabel(b.name));
+    });
+    list.forEach(function (p) {
+      var on = p.name === active;
+      var b = menuItem('user', profileLabel(p.name), '', function () { pickProfile(p.name); }, { check: on, cls: 'sh-profile-item' + (on ? ' current' : '') });
+      b.setAttribute('role', 'menuitemradio');
+      b.setAttribute('aria-checked', on ? 'true' : 'false');
+      b.setAttribute('data-profile', p.name);
+      ps.appendChild(b);
+    });
+    ps.appendChild(menuItem('users', 'Manage profiles', '', function () { openPanel('profiles'); }));
+    m.appendChild(ps);
+  }
+  function pickProfile(name) {
+    var cur = (profiles && profiles.active) || 'default';
+    if (name === cur || typeof switchToProfile !== 'function') return;
+    closePage();
+    var done = function () { refreshProfiles(); later(sync); if (botsTimer) refreshBots(false); };
+    try {
+      var r = switchToProfile(name);
+      if (r && r.then) r.then(done, done); else done();
+    } catch (_) { done(); }
+  }
   function buildAccountMenu(m) {
     var active = (profiles && profiles.active) || 'default';
-    var head = el('div', 'sh-menu-head');
-    head.textContent = profileLabel(active);
-    m.appendChild(head);
+    profileSection(m, active);
     if (status && status.update && status.update.ready) {
       var up = menuItem('update', 'Update ready', status.update.summary || 'A tested new version is ready', function () {
         startChat('Put the prepared Shamash update live, with the 1-minute undo.');
@@ -355,18 +389,6 @@
     var lt = el('div', 'sh-menu-sub', '<div class="sh-menu-sublabel">Look</div>');
     lt.appendChild(lookTiles());
     m.appendChild(lt);
-    var list = (profiles && profiles.profiles) || [];
-    if (list.length > 1) {
-      var ps = el('div', 'sh-menu-sub', '<div class="sh-menu-sublabel">Switch profile</div>');
-      list.forEach(function (p) {
-        var on = p.name === active;
-        ps.appendChild(menuItem('user', profileLabel(p.name), '', function () {
-          if (!on && typeof switchToProfile === 'function') { try { switchToProfile(p.name); } catch (_) {} }
-        }, { check: on }));
-      });
-      m.appendChild(ps);
-    }
-    m.appendChild(menuItem('users', list.length > 1 ? 'Manage profiles' : 'Profiles', '', function () { openPanel('profiles'); }));
     var tools = el('div', 'sh-menu-sub', '<div class="sh-menu-sublabel">More tools</div>');
     tools.appendChild(menuItem('chart', 'Insights', '', function () { openPanel('insights'); }));
     tools.appendChild(menuItem('doc', 'Logs', '', function () { openPanel('logs'); }));
@@ -724,6 +746,240 @@
         try { navigator.clipboard.writeText(s.url); if (typeof showToast === 'function') showToast('Private link copied'); } catch (_) {}
       }));
       box.appendChild(card);
+    });
+  }
+
+  // ---------------------------------------------------------------- Bots page (redesign part 2)
+  // A bot = one profile + its routines; a routine = an engine scheduled job named "[bot:<name>] ...".
+  // Data: api/shamash/bots (read-only). On/Off = the screen's own job routes (pause / resume).
+  // Bots never start themselves: they arrive paused and run only after Joseph switches them on.
+  // Failure rule, page side: a routine that paused itself (3 failed runs, marker from its own script) or
+  // that the engine saw fail 3 runs in a row is paused here too, once, with that reason.
+  var botsData = null, botsTimer = 0, botsBusy = {}, botsAutoPaused = {};
+  function botsSeen(v) {
+    if (v === undefined) { var n = Number(store('bots-seen') || 0); return isFinite(n) ? n : 0; }
+    store('bots-seen', String(v));
+  }
+  function botTitleFromName(n) { var s = String(n || '').replace(/[-_]+/g, ' ').trim(); return s ? s.charAt(0).toUpperCase() + s.slice(1) : 'Bot'; }
+  function isoAgo(iso) {
+    if (!iso) return '';
+    var t = Date.parse(iso);
+    return isFinite(t) ? ago(t / 1000) : '';
+  }
+  function postJob(path, body) {
+    if (typeof api === 'function') return api(path, { method: 'POST', body: JSON.stringify(body) });
+    return fetch(path.replace(/^\//, ''), { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+      .then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); });
+  }
+  function openBots() {
+    leaveModes();
+    var v = openPage('bots', 'Bots');
+    if (!v) return;
+    v.innerHTML = '<div class="sh-sites-inner sh-bots-inner"><div class="sh-sites-head"><h2>Bots</h2>' +
+      '<button type="button" class="sh-sites-close" aria-label="Close">' + svg('close', 18) + '</button></div>' +
+      '<p class="sh-sites-sub">Small helpers that each do one job on a schedule and tell you only when something matters.</p>' +
+      '<div class="sh-bots-list"><div class="sh-sites-empty">Loading…</div></div></div>';
+    q('.sh-sites-close', v).addEventListener('click', guard(function (e) { e.preventDefault(); closePage(); }));
+    markBotsDot(false);
+    if (botsData) renderBots();
+    sync();
+    refreshBots(true);
+  }
+  function refreshBots(fromPage) {
+    return fetchJson('api/shamash/bots').then(function (d) {
+      botsData = d || { bots: [] };
+      applyBotRules();
+      announceBotMessages(fromPage);
+      if (pageKind === 'bots') renderBots();
+    }).catch(function () {
+      if (pageKind === 'bots' && !botsData) {
+        var box = q('.sh-bots-list', sitesView);
+        if (box) box.innerHTML = '<div class="sh-sites-empty">Could not load the bots right now.</div>';
+      }
+    });
+  }
+  function eachRoutine(fn) {
+    ((botsData && botsData.bots) || []).forEach(function (b) { (b.routines || []).forEach(function (r) { fn(b, r); }); });
+  }
+  function applyBotRules() {
+    eachRoutine(function (b, r) {
+      if (!b.active_profile || !r.on || !r.id || botsAutoPaused[r.id]) return;
+      if (!(r.self_paused || Number(r.failure_streak || 0) >= 3)) return;
+      botsAutoPaused[r.id] = 1;
+      postJob('/api/crons/pause', { job_id: r.id, reason: 'Paused after 3 failed runs' }).then(function () {
+        r.on = false; r.paused_reason = 'Paused after 3 failed runs';
+        if (!r.self_paused) {
+          try { if (typeof showToast === 'function') showToast(b.title + ' paused after 3 failed runs', 8000); } catch (_) {}
+        }
+        if (pageKind === 'bots') renderBots();
+      }).catch(function () { delete botsAutoPaused[r.id]; });
+    });
+  }
+  // A bot's lines show up as a pop-up the next time the screen checks (about once a minute), and on the page.
+  function announceBotMessages(fromPage) {
+    var seen = botsSeen(), newest = seen, fresh = [];
+    eachRoutine(function (b, r) {
+      (r.messages || []).forEach(function (msg) {
+        if (msg.at > newest) newest = msg.at;
+        if (seen && msg.at > seen) fresh.push({ at: msg.at, text: msg.text, bot: b.title });
+      });
+    });
+    if (!seen) { botsSeen(newest || Math.floor(Date.now() / 1000)); return; }   // first visit: no old pop-ups
+    if (newest > seen) botsSeen(newest);
+    if (!fresh.length) return;
+    fresh.sort(function (a, b) { return a.at - b.at; });
+    if (pageKind !== 'bots' && !fromPage) markBotsDot(true);
+    fresh.slice(-3).forEach(function (f, i) {
+      setTimeout(function () {
+        try { if (typeof showToast === 'function') showToast(f.text.split('\n').filter(Boolean).slice(0, 4).join('  ·  '), 9000); } catch (_) {}
+      }, i * 600);
+    });
+  }
+  function markBotsDot(on) {
+    var b = q('[data-sh-nav="bots"]');
+    if (!b) return;
+    var d = q('.sh-nav-dot', b);
+    if (on && !d) { d = el('span', 'sh-nav-dot'); d.setAttribute('aria-label', 'New'); b.appendChild(d); }
+    if (!on && d) d.remove();
+  }
+  function renderBots() {
+    if (!sitesView || pageKind !== 'bots') return;
+    var box = q('.sh-bots-list', sitesView);
+    if (!box) return;
+    var bots = (botsData && botsData.bots) || [];
+    if (!bots.length) {
+      box.innerHTML = '<div class="sh-sites-empty">' + (botsData && botsData.error ? 'Could not load the bots right now.' : 'No bots yet. Joseph picks each bot; none runs until switched on.') + '</div>';
+      return;
+    }
+    box.innerHTML = '';
+    bots.forEach(function (b) {
+      var card = el('section', 'sh-bot',
+        '<div class="sh-bot-head"><div class="sh-site-icon">' + svg('bot', 18) + '</div>' +
+        '<div class="sh-bot-headtext"><div class="sh-bot-title"></div><div class="sh-bot-profile"></div></div></div>' +
+        '<p class="sh-bot-what"></p><div class="sh-bot-routines"></div>');
+      q('.sh-bot-title', card).textContent = b.title || botTitleFromName(b.name);
+      q('.sh-bot-profile', card).textContent = profileLabel(b.profile) + ' profile';
+      var what = q('.sh-bot-what', card);
+      if (b.what) what.textContent = b.what; else what.remove();
+      var rbox = q('.sh-bot-routines', card);
+      (b.routines || []).forEach(function (r) { rbox.appendChild(routineRow(b, r)); });
+      box.appendChild(card);
+    });
+  }
+  function routineRow(b, r) {
+    var row = el('div', 'sh-routine' + (r.on ? ' on' : '') + (r.self_paused ? ' alert' : ''),
+      '<div class="sh-routine-top"><div class="sh-routine-name"></div>' +
+      '<button type="button" class="sh-switch" role="switch"><span class="sh-switch-knob"></span></button></div>' +
+      '<div class="sh-routine-what"></div><ul class="sh-routine-facts"></ul><div class="sh-routine-alert" hidden></div><div class="sh-routine-msgs"></div>');
+    q('.sh-routine-name', row).textContent = r.label || 'Routine';
+    var wh = q('.sh-routine-what', row);
+    if (r.what) wh.textContent = r.what; else wh.remove();
+    var facts = q('.sh-routine-facts', row);
+    function fact(txt, cls) { var li = el('li', cls || ''); li.textContent = txt; facts.appendChild(li); }
+    fact(r.on ? r.schedule : r.schedule + ' (switched off)');
+    var last = r.last_run_at ? 'Last run ' + isoAgo(r.last_run_at) + ': ' + (r.result || '') : (r.result || 'Has not run yet');
+    fact(last, /Did not work|Paused itself/.test(r.result || '') ? 'bad' : '');
+    if (r.down_now && r.down_now.length) fact('Down right now: ' + r.down_now.join(', '), 'bad');
+    if (r.shabbos) fact('Rests on Shabbos and Yom Tov');
+    if (r.daily_cap) fact('At most ' + r.daily_cap + ' messages a day' + (r.sent_today ? ' (' + r.sent_today + ' sent today)' : ''));
+    var al = q('.sh-routine-alert', row);
+    if (r.self_paused) {
+      al.hidden = false;
+      al.textContent = 'Paused itself after 3 failed runs' + (r.self_paused_reason && r.self_paused_reason.indexOf(':') !== -1 ? ' (' + r.self_paused_reason.split(':').slice(1).join(':').trim() + ')' : '') + '. Switch it on to try again.';
+    } else if (!r.on && r.paused_reason && /failed/i.test(r.paused_reason)) {
+      al.hidden = false;
+      row.classList.add('alert');
+      al.textContent = r.paused_reason + '. Switch it on to try again.';
+    }
+    var msgs = q('.sh-routine-msgs', row);
+    var list = (r.messages || []).slice(0, 3);
+    if (list.length) {
+      var h = el('div', 'sh-routine-msgs-head'); h.textContent = 'Latest messages'; msgs.appendChild(h);
+      list.forEach(function (m) {
+        var li = el('div', 'sh-routine-msg', '<span class="sh-routine-msg-text"></span><span class="sh-routine-msg-when"></span>');
+        q('.sh-routine-msg-text', li).textContent = m.text;
+        q('.sh-routine-msg-when', li).textContent = ago(m.at);
+        msgs.appendChild(li);
+      });
+    } else msgs.remove();
+    var sw = q('.sh-switch', row);
+    sw.setAttribute('aria-checked', r.on ? 'true' : 'false');
+    sw.setAttribute('aria-label', (r.label || 'Routine') + ': ' + (r.on ? 'on' : 'off'));
+    sw.title = r.on ? 'On: runs on its schedule. Tap to switch off.' : 'Off: never runs. Tap to switch on.';
+    if (!b.active_profile) {
+      sw.disabled = true;
+      sw.title = 'Switch to the ' + profileLabel(b.profile) + ' profile to change this';
+    }
+    if (botsBusy[r.id]) sw.disabled = true;
+    sw.addEventListener('click', guard(function (e) {
+      e.preventDefault();
+      if (sw.disabled || !r.id) return;
+      var turnOn = !r.on;
+      botsBusy[r.id] = 1; sw.disabled = true; sw.classList.add('busy');
+      var p;
+      if (turnOn) {
+        // a routine that paused itself reads this stamp and clears its pause marker on its next run
+        p = (r.self_paused ? postJob('/api/crons/update', { job_id: r.id, bot_resumed_at: new Date().toISOString() }) : Promise.resolve())
+          .then(function () { return postJob('/api/crons/resume', { job_id: r.id }); });
+        delete botsAutoPaused[r.id];
+      } else {
+        p = postJob('/api/crons/pause', { job_id: r.id, reason: 'Switched off on the Bots page' });
+      }
+      p.then(function () {
+        try { if (typeof showToast === 'function') showToast((b.title || 'Bot') + (turnOn ? ' is on' : ' is off'), 3000); } catch (_) {}
+      }, function (err) {
+        try { if (typeof showToast === 'function') showToast('Could not switch ' + (b.title || 'the bot') + (turnOn ? ' on' : ' off') + ' right now', 5000); } catch (_) {}
+      }).then(function () { delete botsBusy[r.id]; return refreshBots(true); });
+    }));
+    return row;
+  }
+  // Generic "job finished" pop-ups for bot routines would arrive every few minutes with a technical name:
+  // hide those (the bot's own lines still pop up, from announceBotMessages), and name bots plainly in the
+  // Scheduled list.
+  function wrapBotToasts() {
+    var BOTRE = /\[bot:[a-z0-9_-]+\]/i;
+    if (typeof window.showToast === 'function' && !window.showToast.__shWrapped2) {
+      var orig = window.showToast;
+      var w = function (msg) {
+        if (typeof msg === 'string' && BOTRE.test(msg)) return;
+        return orig.apply(this, arguments);
+      };
+      w.__shWrapped2 = true;
+      window.showToast = w;
+    }
+    if (typeof window._cronSendHiddenCompletionNotification === 'function' && !window._cronSendHiddenCompletionNotification.__shWrapped2) {
+      var origN = window._cronSendHiddenCompletionNotification;
+      var wn = function (name) {
+        if (typeof name === 'string' && BOTRE.test(name)) return Promise.resolve(true);
+        return origN.apply(this, arguments);
+      };
+      wn.__shWrapped2 = true;
+      window._cronSendHiddenCompletionNotification = wn;
+    }
+  }
+
+  function watchBotNames() {
+    // "[bot:sites-watch] watch sites" in the Scheduled list reads "Sites watch bot: watch sites"
+    ['panelTasks', 'mainTasks'].forEach(function (id) {
+      var pane = byId(id);
+      if (!pane || pane.__shBotNames || !window.MutationObserver) return;
+      pane.__shBotNames = true;
+      var RE = /\[bot:([a-z0-9_-]+)\]\s*/gi;
+      var pending = false, mo;
+      var run = guard(function () {
+        pending = false;
+        var w = D.createTreeWalker(pane, NodeFilter.SHOW_TEXT, null), n, list = [];
+        while ((n = w.nextNode())) if (n.nodeValue.indexOf('[bot:') !== -1) list.push(n);
+        list.forEach(function (t) {
+          var p = t.parentElement;
+          if (!p || SKIP[p.tagName] || p.isContentEditable) return;
+          t.nodeValue = t.nodeValue.replace(RE, function (_, nm) { return botTitleFromName(nm) + ' bot: '; });
+        });
+        if (mo) mo.takeRecords();
+      });
+      run();
+      mo = new MutationObserver(function () { if (pending) return; pending = true; (window.requestAnimationFrame || setTimeout)(run); });
+      mo.observe(pane, { childList: true, subtree: true, characterData: true });
     });
   }
 
@@ -1602,6 +1858,11 @@
     refreshProfiles();
     refreshStatus();
     setInterval(guard(refreshStatus), 60000);
+    wrapBotToasts();
+    setTimeout(guard(wrapBotToasts), 1500);
+    watchBotNames();
+    setTimeout(guard(function () { refreshBots(false); }), 2500);
+    botsTimer = setInterval(guard(function () { refreshBots(pageKind === 'bots'); }), 60000);
     setTimeout(guard(chatTaskListOnce), 3000);
     sync();
     later(sync);
