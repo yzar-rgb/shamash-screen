@@ -642,6 +642,36 @@ def patch_cdn_local():
         "'https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/';\n", encoding="utf-8")
 
 
+def patch_session_base():
+    """Direct chat links (/session/<id>) were slow (Dec 3: ~6 s blank, then an empty Home, chat at ~11 s). The page sets its
+    address base with a script, but the browser starts fetching before that script runs, so every start-up file was
+    fetched twice, once from a wrong /session/static/... address that is never cached. For a plain /session/<id> the
+    server now writes the base into the page itself ("../" = the folder above /session/, so a sub-folder mount still
+    works); the script's own base comes second and is ignored (the browser uses the first one)."""
+    p = ROOT / "api" / "routes.py"
+    t = p.read_text(encoding="utf-8")
+    mark = "# Shamash: literal base for /session/<id>"
+    if mark in t:
+        return
+    anchor = """            return t(
+                handler,
+                inject_extension_tags(html),
+                content_type="text/html; charset=utf-8",
+            )"""
+    if t.count(anchor) != 1:
+        raise SystemExit("patch_session_base: upstream app-shell return moved (anchor not found once)")
+    add = """            %s (no double fetch from a wrong address before the page's own base script runs)
+            if re.fullmatch(r"/session/[^/]+", parsed.path or "") and "<base " not in html.split("<script>", 1)[0]:
+                _sb = "<script>(function(){var path=location.pathname,marker='/session/'"
+                if html.count(_sb) == 1:
+                    html = html.replace(_sb, '<base href="../">' + _sb, 1)
+""" % mark
+    t = t.replace(anchor, add + anchor, 1)
+    if "\nimport re\n" not in t and "\nimport re," not in t and " re," not in t.split("\n\n", 3)[0]:
+        pass
+    p.write_text(t, encoding="utf-8")
+
+
 def main():
     if "--check" in sys.argv:
         left = leftovers()
@@ -668,6 +698,7 @@ def main():
     patch_login_page()
     patch_pdf_preview()
     patch_cdn_local()
+    patch_session_base()
     patch_extra_routes()
     left = leftovers()
     print(f"Rebranded. Visible 'Hermes' left: {len(left)}")

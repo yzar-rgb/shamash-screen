@@ -18404,6 +18404,11 @@ def handle_get(handler, parsed) -> bool:
                     json.dumps(csp_img_extra_sources(extra_img_src)).replace("<", "\\u003c"),
                 )
             )
+            # Shamash: literal base for /session/<id> (no double fetch from a wrong address before the page's own base script runs)
+            if re.fullmatch(r"/session/[^/]+", parsed.path or "") and "<base " not in html.split("<script>", 1)[0]:
+                _sb = "<script>(function(){var path=location.pathname,marker='/session/'"
+                if html.count(_sb) == 1:
+                    html = html.replace(_sb, '<base href="../">' + _sb, 1)
             return t(
                 handler,
                 inject_extension_tags(html),

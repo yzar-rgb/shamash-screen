@@ -138,3 +138,9 @@ html[data-skin="auto"]:not(.dark) .sh-home-flame img { width: 28px; height: 28px
 html[data-skin="auto"]:not(.dark) .sh-home-greet { display: inline-block; vertical-align: middle; font-size: 30px; font-weight: 600; letter-spacing: -.025em; }
 html[data-skin="auto"]:not(.dark) .sh-chip { border-radius: 8px; background: #FFFFFF; color: #3E433F; height: 32px; padding: 0 13px; }
 @media (max-width: 640px) { :root[data-skin="paper"] .sh-home-greet { font-size: 34px; } }
+
+/* Opening a chat by its link (Dec 3): no empty Home while the named chat loads */
+.sh-opening-note { display: none; }
+html.sh-opening .sh-home-head, html.sh-opening .sh-home-chips { display: none; }
+html.sh-opening .sh-opening-note { display: block; text-align: center; color: var(--muted, #8a8a8a); font-size: 14px; letter-spacing: .01em; padding: 24px 0; }
+html.sh-opening #composerWrap { visibility: hidden; }

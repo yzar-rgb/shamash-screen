@@ -32,6 +32,25 @@
     if (typeof window.autoResize === 'function') { try { window.autoResize(); } catch (e) { /* ignore */ } }
   }
 
+  // ---------------------------------------------------------------- opening a chat by its link
+  // (Dec 3: a direct /session/<id> link showed an empty Home for seconds before the chat.) While a chat named in
+  // the address is still loading, the Home's greeting is replaced by a quiet "Opening chat..." line.
+  (function openingByLink() {
+    var m = /\/session\/([^\/?#]+)\/?$/.exec(location.pathname || '');
+    if (!m) return;
+    var want = decodeURIComponent(m[1]), root = document.documentElement, t0 = Date.now();
+    root.classList.add('sh-opening');
+    function done() { root.classList.remove('sh-opening'); }
+    document.addEventListener('pointerdown', done, { once: true, capture: true });
+    (function tick() {
+      var sid = null;
+      try { sid = (typeof S !== 'undefined' && S && S.session) ? (S.session.session_id || S.session.id) : null; } catch (_) {}
+      var msgs = document.querySelector('#msgInner > *:not(.sh-opening-note)');
+      if (sid === want || (sid && msgs) || Date.now() - t0 > 20000 || !/\/session\//.test(location.pathname)) return done();
+      setTimeout(tick, 150);
+    })();
+  })();
+
   // ---------------------------------------------------------------- render
   var home = null, greetEl = null;
   function render() {
@@ -48,6 +67,7 @@
     greetEl = el('h1', 'sh-home-greet', greeting(new Date()));
     head.appendChild(greetEl);
     home.appendChild(head);
+    home.appendChild(el('div', 'sh-opening-note', 'Opening chat\u2026'));
     if (chipsOn()) {   // retired (Dec 3): only with the retired switch on
       var chips = el('div', 'sh-home-chips');
       CHIPS.forEach(function (c) {
