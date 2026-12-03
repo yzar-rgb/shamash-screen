@@ -592,6 +592,55 @@ def patch_extra_routes():
         p.write_text(t, encoding="utf-8")
 
 
+CDN_FILES = ("xterm@5.3.0/css/xterm.css", "prismjs@1.29.0/themes/prism-tomorrow.min.css", "prismjs@1.29.0/themes/prism.min.css",
+             "prismjs@1.29.0/components/prism-core.min.js", "prismjs@1.29.0/plugins/autoloader/prism-autoloader.min.js",
+             "xterm@5.3.0/lib/xterm.js", "xterm-addon-fit@0.8.0/lib/xterm-addon-fit.js",
+             "xterm-addon-web-links@0.9.0/lib/xterm-addon-web-links.js")
+
+
+def patch_cdn_local():
+    """No outside files before the screen can draw (Dec 3, Joseph saw a blank white page for 8+ s on the first load):
+    the two style sheets in <head> and the five start-up scripts came from cdn.jsdelivr.net, which a filter or a slow
+    network can hold up. Shamash serves the same files itself (same versions; integrity hashes still match). Code
+    highlighting still fetches extra languages on demand from the outside site (lazy, never blocks the page)."""
+    src = HERE / "vendor" / "cdn"
+    dst = ROOT / "static" / "vendor" / "cdn"
+    for rel in CDN_FILES:
+        (dst / rel).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(src / rel, dst / rel)
+    p = ROOT / "static" / "index.html"
+    t = p.read_text(encoding="utf-8")
+    for rel in CDN_FILES:
+        if rel.endswith("themes/prism.min.css"):
+            continue   # only the light/dark switch in boot.js loads this one
+        old = "https://cdn.jsdelivr.net/npm/" + rel + '"'
+        new = "static/vendor/cdn/" + rel + '"'
+        if old not in t and new not in t:
+            raise SystemExit("patch_cdn_local: upstream index.html no longer loads " + rel + " (anchor moved)")
+        t = t.replace(old, new)
+    # the light/dark switch swaps the code-colour sheet: point it at the local copies too
+    b = ROOT / "static" / "boot.js"
+    bt = b.read_text(encoding="utf-8")
+    for name in ("prism-tomorrow.min.css", "prism.min.css"):
+        o = "'https://cdn.jsdelivr.net/npm/prismjs@1.29.0/themes/" + name + "'"
+        n = "new URL('static/vendor/cdn/prismjs@1.29.0/themes/" + name + "',document.baseURI).href"
+        if o not in bt and n not in bt:
+            raise SystemExit("patch_cdn_local: boot.js theme switch moved (" + name + ")")
+        bt = bt.replace(o, n)
+    b.write_text(bt, encoding="utf-8")
+    hook = '<script src="static/shamash/prism-path.js" defer></script>'
+    if hook not in t:
+        anchor = 'static/vendor/cdn/prismjs@1.29.0/plugins/autoloader/prism-autoloader.min.js"'
+        i = t.index(anchor)
+        j = t.index("</script>", i) + len("</script>")
+        t = t[:j] + "\n  " + hook + t[j:]
+    p.write_text(t, encoding="utf-8")
+    (ROOT / "static" / "shamash" / "prism-path.js").write_text(
+        "// Shamash: the highlighter itself is served locally; extra languages still load on demand from the outside site.\n"
+        "if (window.Prism && Prism.plugins && Prism.plugins.autoloader) Prism.plugins.autoloader.languages_path = "
+        "'https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/';\n", encoding="utf-8")
+
+
 def main():
     if "--check" in sys.argv:
         left = leftovers()
@@ -617,6 +666,7 @@ def main():
     patch_rare_words()
     patch_login_page()
     patch_pdf_preview()
+    patch_cdn_local()
     patch_extra_routes()
     left = leftovers()
     print(f"Rebranded. Visible 'Hermes' left: {len(left)}")

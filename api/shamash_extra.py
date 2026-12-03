@@ -75,16 +75,29 @@ def _sites() -> list:
     return out
 
 
+_MAC_MISSES = [1]   # the first check after a start may say offline at once
+
+
+def _mac_probe(wait: float) -> bool:
+    try:
+        with socket.create_connection(("127.0.0.1", _MAC_PORT), timeout=wait) as s:
+            s.settimeout(wait)
+            return s.recv(16).startswith(b"SSH-")
+    except OSError:
+        return False
+
+
 def _mac_state() -> str:
+    """'connected' when the Mac link answers. A busy Mac can take over a second to answer (Dec 3: the tag said
+    'Mac offline' while Mac jobs worked), so wait up to 3 s, try twice, and only say 'offline' after two checks
+    in a row miss (the screen checks once a minute)."""
     if sys.platform == "darwin":
         return "self"
-    try:
-        with socket.create_connection(("127.0.0.1", _MAC_PORT), timeout=0.8) as s:
-            s.settimeout(0.8)
-            banner = s.recv(16)
-            return "connected" if banner.startswith(b"SSH-") else "offline"
-    except OSError:
-        return "offline"
+    if _mac_probe(3.0) or _mac_probe(3.0):
+        _MAC_MISSES[0] = 0
+        return "connected"
+    _MAC_MISSES[0] += 1
+    return "offline" if _MAC_MISSES[0] >= 2 else "connected"
 
 
 def _update() -> dict:
